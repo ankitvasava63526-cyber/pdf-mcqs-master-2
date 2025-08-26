@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional AI Gujarati Paper Generator</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Hind Vadodara', sans-serif; scroll-behavior: smooth; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .toggle-checkbox:checked ~ .toggle-dot { transform: translateX(100%); }
+        .toggle-checkbox:checked ~ .toggle-bg { background-color: #3B82F6; }
+
+        #pdf-render-container { position: absolute; left: -9999px; top: 0; background-color: white; padding: 0; box-sizing: border-box; }
+        .form-input { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 0.375rem; }
+        .modal-tab-btn.active { background-color: #3B82F6; color: white; }
+        .question-item { cursor: grab; }
+        .question-item:active { cursor: grabbing; background-color: #f0f8ff; }
+        button:disabled { background-color: #9ca3af !important; color: #e5e7eb !important; cursor: not-allowed; }
+        .preset-modal-backdrop {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); z-index: 101;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .preset-modal-content {
+            background-color: white; padding: 2rem; border-radius: 0.5rem;
+            width: 90%; max-width: 800px; max-height: 90vh; overflow-y: auto;
+        }
+
+        /* --- Sidebar Styles --- */
+        #settings-sidebar {
+            position: fixed; top: 0; left: 0; height: 100%; width: 280px;
+            background-color: #111827; color: white; padding: 1.5rem;
+            transform: translateX(-100%); transition: transform 0.3s ease-in-out;
+            z-index: 102; box-shadow: 0 0 25px rgba(0,0,0,0.5);
+        }
+        #settings-sidebar.open { transform: translateX(0); }
+        .sidebar-link {
+            display: block; padding: 0.75rem 1rem; border-radius: 0.375rem;
+            margin-bottom: 0.5rem; font-weight: 500; cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .sidebar-link:hover { background-color: #374151; }
+        .sidebar-link.active { background-color: #3B82F6; color: white; }
+        #sidebar-backdrop {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5); z-index: 101;
+        }
+
+        /* --- Enhanced Color Input Styles --- */
+        .color-input-container { display: flex; align-items: center; gap: 0.75rem; }
+        .color-input-wrapper { position: relative; width: 32px; height: 32px; flex-shrink: 0; }
+        .color-input-wrapper input[type="color"] { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+        .color-input-wrapper .color-preview { width: 100%; height: 100%; border: 1px solid #d1d5db; border-radius: 50%; }
+        .color-text-input { width: 100px; padding: 4px 8px; border: 1px solid #d1d5db; border-radius: 0.375rem; font-family: monospace; }
+        .save-color-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #3b82f6; }
+        .color-swatches { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
+        .color-swatch { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid white; box-shadow: 0 0 0 1px #d1d5db; }
+
+        /* --- Dark Mode Theme --- */
+        body.dark { background-color: #111827; color: #d1d5db; }
+        .dark #home-view h1, .dark #home-view h2, .dark #home-view p, .dark #search-results-view h1 { color: #f9fafb; }
+        .dark .bg-white { background-color: #1F2937; }
+        .dark .bg-gray-100 { background-color: #111827; }
+        .dark .bg-gray-200 { background-color: #374151; }
+        .dark .hover\:bg-gray-200:hover { background-color: #4b5563; }
+        .dark .bg-gray-50 { background-color: #374151; }
+        .dark .text-gray-800 { color: #f9fafb; }
+        .dark .text-gray-700 { color: #e5e7eb; }
+        .dark .text-gray-500 { color: #9ca3af; }
+        .dark .border, .dark .border-b, .dark .border-t { border-color: #374151; }
+        .dark .shadow, .dark .shadow-md, .dark .shadow-lg { box-shadow: 0 1px 3px 0 rgba(0,0,0,0.3), 0 1px 2px 0 rgba(0,0,0,0.2); }
+        .dark .form-input { background-color: #374151; border-color: #4b5563; color: white; }
+        .dark .form-input::placeholder { color: #9ca3af; }
+        .dark #paper-modal .bg-white, .dark .preset-modal-content { background-color: #1F2937; }
+        .dark #paper-modal .bg-gray-50 { background-color: #111827; }
+        .dark #paper-modal .bg-gray-100 { background-color: #374151; }
+        .dark #settings-content-holder { background-color: #1F2937; }
+        .dark #settings-save-footer { background-color: #1f2937e6; border-color: #374151; }
+        .dark .exam-action-dropdown { background-color: #374151; border-color: #4b5563;}
+        .dark .hover\:bg-gray-100:hover { background-color: #4b5563; }
+        .dark .color-swatch { border-color: #374151; }
+        .dark .accordion-header { background-color: #374151; }
+        .dark .accordion-content { border-color: #4b5563; background-color: #1F2937; }
+        .dark #papers-view .bg-white { background-color: #1f2937; border-color: #374151; }
+        .dark #papers-view-title { color: #f9fafb; }
+        .dark #paper-view .bg-white { background-color: #1f2937; }
+        .dark #paper-view .bg-gray-50 { background-color: #111827; border-color: #374151;}
+        .dark #paper-view .border-b-2 { border-color: #4b5563; }
+        .dark #paper-view h2 { color: #f9fafb; }
+        .dark #paper-view h3 { color: #e5e7eb; }
+        .dark .bg-yellow-100 { background-color: rgba(253, 224, 71, 0.1); }
+        .dark #paper-content-inner .highlight-active { background-color: rgba(253, 224, 71, 0.1) !important; padding: 4px; border-radius: 5px; }
+        .dark #paper-content-inner { color: #d1d5db; }
+        .dark .preset-modal-content { background-color: #1F2937; }
+
+        /* --- Accordion for Settings (New) --- */
+        .accordion-header {
+            background-color: #f3f4f6;
+            padding: 0.75rem 1rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            transition: background-color 0.2s;
+        }
+        .accordion-header:hover { background-color: #e5e7eb; }
+        .dark .accordion-header:hover { background-color: #4b5563; }
+        .accordion-content {
+            padding: 0 1rem;
+            border: 1px solid #e5e7eb;
+            border-top: none;
+            border-radius: 0 0 0.375rem 0.375rem;
+            overflow: hidden;
+            max-height: 0;
+            transition: max-height 0.4s ease-out, padding 0.4s ease-out;
+            box-sizing: content-box;
+        }
+        .accordion-header.open + .accordion-content {
+            max-height: 1000px; /* Large value to accommodate content */
+            transition: max-height 0.5s ease-in;
+            padding: 1rem;
+        }
+        .accordion-icon {
+            transition: transform 0.3s ease-in-out;
+        }
+        .accordion-header.open .accordion-icon {
+            transform: rotate(180deg);
+        }
+        
+        /* PDF Progress Bar Improvement */
+        #pdf-export-progress {
+            position: relative;
+            height: 2rem; /* Thicker bar */
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        #pdf-progress-bar {
+            transition: width 0.3s ease-in-out;
+        }
+        #pdf-progress-text {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #111827;
+            text-shadow: 0 0 2px white;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="sidebar-backdrop" class="hidden"></div>
+    <div id="settings-sidebar">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-white" data-lang-key="settings">સેટિંગ્સ</h2>
+            <button id="close-settings-sidebar-btn" class="text-gray-300 hover:text-white text-3xl">&times;</button>
+        </div>
+        
+        <div class="mb-4">
+            <label for="language-switcher" class="text-sm font-medium text-gray-300" data-lang-key="language">ભાષા</label>
+            <select id="language-switcher" class="w-full mt-1 p-2 bg-gray-700 text-white rounded border border-gray-600">
+                <option value="gu">ગુજરાતી</option>
+                <option value="en">English</option>
+            </select>
+        </div>
+        
+        <div class="p-4 mb-4 bg-gray-700 rounded-lg">
+            <h3 class="font-bold text-lg mb-2" data-lang-key="save_new_preset">નવું પ્રીસેટ સાચવો</h3>
+            <div class="flex gap-2">
+                <input type="text" id="new-preset-name" data-lang-key-placeholder="preset_name" placeholder="પ્રીસેટનું નામ..." class="form-input bg-gray-800 text-white border-gray-600">
+                <button id="save-preset-btn" class="bg-green-600 text-white font-bold py-2 px-4 rounded-lg" data-lang-key="save">સાચવો</button>
+            </div>
+        </div>
+        <nav id="settings-nav-links" class="h-[calc(100vh-250px)] overflow-y-auto"></nav>
+    </div>
+
+
+    <div id="app-container">
+        <div id="home-view" class="p-4 md:p-8">
+            <header class="flex justify-between items-center mb-8">
+                <div>
+                    <h1 class="text-3xl md:text-4xl font-bold text-gray-800" data-lang-key="app_title">Professional Paper Generator</h1>
+                    <p class="text-gray-500" data-lang-key="app_subtitle">તમારી પરીક્ષાઓ અને પેપર્સ અહીં મેનેજ કરો</p>
+                </div>
+                <button id="open-settings-sidebar-btn" class="bg-white hover:bg-gray-200 text-gray-700 font-bold p-3 rounded-full text-2xl shadow-md">⚙️</button>
+            </header>
+            
+            <div class="mb-8 p-4 border rounded-lg bg-white shadow">
+                <label class="font-semibold text-lg" data-lang-key="search_question">પ્રશ્ન શોધો</label>
+                <div class="flex gap-2 mt-2">
+                    <input type="text" id="global-question-search-input" data-lang-key-placeholder="search_question_placeholder" placeholder="કોઈપણ પ્રશ્નનો ભાગ અહીં લખો..." class="form-input flex-grow">
+                    <button id="global-question-search-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg" data-lang-key="search">શોધો</button>
+                </div>
+            </div>
+
+            <section>
+                <h2 class="text-2xl font-bold text-gray-700 mb-4" data-lang-key="exam_categories">પરીક્ષા કેટેગરી</h2>
+                <div id="add-exam-container" class="mb-6 p-4 bg-white rounded-lg shadow-sm">
+                     <div class="flex gap-4">
+                        <input type="text" id="new-exam-name" data-lang-key-placeholder="new_category_placeholder" placeholder="નવી કેટેગરીનું નામ ઉમેરો..." class="form-input flex-grow">
+                        <button id="add-exam-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg" data-lang-key="add">ઉમેરો</button>
+                    </div>
+                </div>
+                <div id="exam-tabs-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+                <div id="all-papers-container" class="hidden space-y-3"></div>
+            </section>
+        </div>
+        
+        <div id="search-results-view" class="hidden p-4 md:p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl font-bold text-gray-800" data-lang-key="search_results">શોધ પરિણામો</h1>
+                <button id="back-to-home-from-search" class="text-blue-600 hover:underline font-semibold" data-lang-key="back_to_home">&lt; હોમ</button>
+            </div>
+            <div id="search-results-list" class="space-y-4"></div>
+        </div>
+
+        <div id="papers-view" class="hidden">
+             <div class="p-4 bg-white border-b sticky top-0 z-10 flex justify-between items-center">
+                <button id="back-to-home-from-papers" class="text-blue-600 hover:underline font-semibold" data-lang-key="back_to_home">&lt; હોમ</button>
+                <h1 id="papers-view-title" class="text-2xl font-bold text-center text-gray-800"></h1>
+                <div class="flex items-center gap-4">
+                    <button id="open-settings-from-papers-btn" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold p-2 rounded-lg text-xl">⚙️</button>
+                    <button id="delete-exam-from-list-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-lg text-sm" data-lang-key="delete_this_exam">આ પરીક્ષા ડિલીટ કરો</button>
+                </div>
+            </div>
+<div class="p-4 md:p-6">
+                <div class="mb-4"><input type="text" id="search-input" data-lang-key-placeholder="search_paper_placeholder" placeholder="પેપર શોધો..." class="form-input"></div>
+                <ul id="paper-list" class="space-y-3"></ul>
+                <button id="new-paper-btn" class="mt-6 w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg text-lg" data-lang-key="create_new_paper">+ નવું પેપર બનાવો</button>
+            </div>
+        </div>
+
+        <div id="settings-content-holder" class="fixed top-0 left-0 w-full h-full bg-white dark:bg-gray-900 z-[100] hidden">
+            <div class="h-full overflow-y-auto pb-8"> <button id="close-settings-content-btn" class="absolute top-4 right-6 text-3xl font-bold text-gray-500 hover:text-gray-800">&times;</button>
+                <div id="tab-content-container" class="max-w-4xl mx-auto mt-10 p-6"></div>
+            </div>
+        </div>
+
+        <div id="main-content-area" class="hidden"></div>
+    </div>
+
+    <div id="paper-modal" class="fixed inset-0 bg-gray-900 bg-opacity-70 flex items-center justify-center hidden no-print z-50 p-4">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-4xl transform transition-all flex flex-col max-h-[95vh]">
+            <div class="p-6 border-b"><h2 id="modal-title" class="text-2xl font-bold"></h2></div>
+            <div class="p-2 bg-gray-100 border-b">
+                <div id="modal-tabs" class="flex justify-center gap-2">
+                    <button class="modal-tab-btn py-2 px-6 rounded-md font-semibold" data-tab="details" data-lang-key="details">વિગતો</button>
+                    <button class="modal-tab-btn py-2 px-6 rounded-md font-semibold" data-tab="questions" data-lang-key="questions">પ્રશ્નો</button>
+                </div>
+            </div>
+            <div class="overflow-y-auto flex-grow">
+                <form id="paper-form">
+                    <input type="hidden" id="paper-id">
+                    <div id="modal-tab-details" class="modal-tab-content p-6">
+                        <div class="mb-4"><label for="modal-paper-title" class="block font-semibold mb-2" data-lang-key="paper_title">પેપરનું શીર્ષક</label><input type="text" id="modal-paper-title" class="form-input" required></div>
+                        <div class="mb-4"><label for="modal-paper-exam" class="block font-semibold mb-2" data-lang-key="exam_category">પરીક્ષાની કેટેગરી</label><select id="modal-paper-exam" class="form-input"></select></div>
+                        <div class="mb-4"><label for="modal-paper-content-importer" class="block font-semibold mb-2" data-lang-key="legacy_importer">જૂની પદ્ધતિથી પ્રશ્નો ઉમેરો (Paste Here)</label><textarea id="modal-paper-content-importer" rows="8" class="w-full px-3 py-2 border rounded-lg font-mono text-sm" data-lang-key-placeholder="legacy_importer_placeholder" placeholder="અહીં પ્રશ્નો પેસ્ટ કરો. સાચા જવાબની પાછળ ✔️ લગાવો."></textarea><button type="button" id="import-questions-btn" class="mt-2 bg-indigo-500 text-white font-bold py-2 px-4 rounded-lg" data-lang-key="import_questions">પ્રશ્નો ઇમ્પોર્ટ કરો</button></div>
+                    </div>
+                    <div id="modal-tab-questions" class="modal-tab-content hidden p-6 space-y-4">
+                        <div id="question-editor-container" class="space-y-4"></div>
+                        <button type="button" id="add-question-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg" data-lang-key="add_new_question">+ નવો પ્રશ્ન ઉમેરો</button>
+                    </div>
+                </form>
+            </div>
+            <div class="p-4 bg-gray-50 border-t flex justify-end">
+                <button type="button" id="cancel-btn" class="bg-gray-300 font-bold py-2 px-4 rounded-lg mr-2" data-lang-key="cancel">રદ કરો</button>
+                <button type="button" id="save-paper-btn" class="bg-blue-500 text-white font-bold py-2 px-4 rounded-lg" data-lang-key="save_paper">પેપર સાચવો</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="pdf-render-container"></div>
+    <div id="cover-preset-modal" class="preset-modal-backdrop hidden"></div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+    const { jsPDF } = window.jspdf;
+    
+    let papers = [];
+    let examCategories = [];
+    let settingsPresets = [];
+    let currentPaperId = null;
+    let currentExamId = null;
+    let appSettings = {};
+    let questionsInEditor = [];
+
+    const defaultSettings = {
+        customPages: [],
+        layout: { 
+            pageSize: 'a4', orientation: 'p', questionsPerPage: 25, mainFontSize: 12, 
+            questionSpacing: 14, questionOptionSpacing: 8, optionSpacing: 4,
+            letterSpacing: 0, lineHeight: 1.7, minFontSize: 5, showDivider: true, 
+            autoFit: true, showOptions: true, showQuestionNumbers: true, 
+            pdfTopMargin: 20,
+            questionColor: '#000000', useQuestionColor: false, 
+            questionFontWeight: 'normal', showVerticalLine: false,
+            showPageNumber: true,
+            showOnlyCorrectAnswer: false,
+            showOptionLabels: true,
+            forceTwoColumns: false,
+            correctAnswerLabelFontWeight: 'bold',
+            correctAnswerFontWeight: 'normal',
+            boxCorrectAnswer: true,
+        },
+        highlight: { 
+            color: '#FFFF00', 
+            opacity: 0.4, 
+            onlyQuestion: false,
+            borderRadius: 5,
+        },
+        answerKey: { 
+            showAnswerKey: true, showTitle: true, position: 'eachPage', fontSize: 10, 
+            minFontSize: 1, separatorSpacing: 0, verticalPosition: 20, forceBottom: false, 
+            correctAnsColor: '#008000', showCorrectAns: true, 
+            showCorrectAnsInPdf: false, // NEW: Hide tick mark in PDF by default
+            correctAnsFontWeight: 'bold', showTopBorder: true 
+        },
+        ui: { 
+            showExamTabs: true, 
+            theme: 'system',
+            language: 'gu',
+            savedColors: ['#FF5733', '#33FF57', '#3357FF', '#FF33A1', '#A133FF', '#33FFF6'] 
+        }
+    };
+    
+    const builtInPresets = {
+        "aesthetic": {
+            name: "એસ્થેટિક",
+settings: {
+                layout: {
+                    mainFontSize: 11, questionSpacing: 16, lineHeight: 1.8,
+                    questionColor: '#4d4545', useQuestionColor: true,
+                    questionFontWeight: 'normal', showDivider: false,
+                },
+                highlight: { color: '#f5e4d4', opacity: 0.6, onlyQuestion: true },
+                answerKey: { correctAnsColor: '#5a8d78', showTopBorder: false }
+            }
+        }
+    };
+
+    const coverPagePresets = {
+        classic: { name: "ક્લાસિક", content: { school: { label: 'સંસ્થા:', value: 'આદર્શ વિદ્યાલય', visible: true, fontSize: 28, x: 50, y: 15 }, title: { label: 'પરીક્ષા:', value: 'પ્રથમ સત્રાંત પરીક્ષા', visible: true, fontSize: 22, x: 50, y: 30 }, subject: { label: 'વિષય:', value: 'વિજ્ઞાન', visible: true, fontSize: 18, x: 50, y: 50 }, standard: { label: 'ધોરણ:', value: '10', visible: true, fontSize: 18, x: 50, y: 60 }, marks: { label: 'કુલ ગુણ:', value: '100', visible: true, fontSize: 16, x: 50, y: 75 }, date: { label: 'તારીખ:', value: '28-07-2025', visible: true, fontSize: 16, x: 50, y: 85 }}},
+    };
+const dom = {
+        homeView: document.getElementById('home-view'),
+        papersView: document.getElementById('papers-view'),
+        settingsView: document.getElementById('settings-content-holder'),
+        mainContentArea: document.getElementById('main-content-area'),
+        searchResultsView: document.getElementById('search-results-view'),
+        searchResultsList: document.getElementById('search-results-list'),
+        backToHomeFromSearch: document.getElementById('back-to-home-from-search'),
+        globalQuestionSearchInput: document.getElementById('global-question-search-input'),
+        globalQuestionSearchBtn: document.getElementById('global-question-search-btn'),
+        examTabsContainer: document.getElementById('exam-tabs-container'),
+        allPapersContainer: document.getElementById('all-papers-container'),
+        newExamName: document.getElementById('new-exam-name'),
+        addExamBtn: document.getElementById('add-exam-btn'),
+        deleteExamFromListBtn: document.getElementById('delete-exam-from-list-btn'),
+        papersViewTitle: document.getElementById('papers-view-title'),
+        paperList: document.getElementById('paper-list'),
+        searchInput: document.getElementById('search-input'),
+        newPaperBtn: document.getElementById('new-paper-btn'),
+        openSettingsSidebarBtn: document.getElementById('open-settings-sidebar-btn'),
+        openSettingsFromPapersBtn: document.getElementById('open-settings-from-papers-btn'),
+        backToHomeFromPapers: document.getElementById('back-to-home-from-papers'),
+        tabContentContainer: document.getElementById('tab-content-container'),
+        paperModal: document.getElementById('paper-modal'),
+        modalTitle: document.getElementById('modal-title'),
+        modalTabs: document.getElementById('modal-tabs'),
+        paperForm: document.getElementById('paper-form'),
+        paperId: document.getElementById('paper-id'),
+        modalPaperTitle: document.getElementById('modal-paper-title'),
+        modalPaperExam: document.getElementById('modal-paper-exam'),
+        questionEditorContainer: document.getElementById('question-editor-container'),
+        addQuestionBtn: document.getElementById('add-question-btn'),
+        importQuestionsBtn: document.getElementById('import-questions-btn'),
+        savePaperBtn: document.getElementById('save-paper-btn'),
+        cancelBtn: document.getElementById('cancel-btn'),
+        renderContainer: document.getElementById('pdf-render-container'),
+        coverPresetModal: document.getElementById('cover-preset-modal'),
+        settingsSidebar: document.getElementById('settings-sidebar'),
+        settingsNavLinks: document.getElementById('settings-nav-links'),
+        closeSettingsSidebarBtn: document.getElementById('close-settings-sidebar-btn'),
+        closeSettingsContentBtn: document.getElementById('close-settings-content-btn'),
+        sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+        savePresetBtn: document.getElementById('save-preset-btn'),
+        newPresetName: document.getElementById('new-preset-name'),
+        languageSwitcher: document.getElementById('language-switcher'),
+    };
+    
+    const translations = {
+        gu: {
+            settings: "સેટિંગ્સ", language: "ભાષા", save_new_preset: "નવું પ્રીસેટ સાચવો",
+            preset_name: "પ્રીસેટનું નામ...", save: "સાચવો", app_title: "Professional Paper Generator",
+            app_subtitle: "તમારી પરીક્ષાઓ અને પેપર્સ અહીં મેનેજ કરો", search_question: "પ્રશ્ન શોધો",
+            search_question_placeholder: "કોઈપણ પ્રશ્નનો ભાગ અહીં લખો...", search: "શોધો",
+            exam_categories: "પરીક્ષા કેટેગરી", new_category_placeholder: "નવી કેટેગરીનું નામ ઉમેરો...",
+            add: "ઉમેરો", search_results: "શોધ પરિણામો", back_to_home: "< હોમ",
+            delete_this_exam: "આ પરીક્ષા ડિલીટ કરો", search_paper_placeholder: "પેપર શોધો...",
+            create_new_paper: "+ નવું પેપર બનાવો", details: "વિગતો", questions: "પ્રશ્નો",
+            paper_title: "પેપરનું શીર્ષક", exam_category: "પરીક્ષાની કેટેગરી",
+            legacy_importer: "જૂની પદ્ધતિથી પ્રશ્નો ઉમેરો (Paste Here)",
+            legacy_importer_placeholder: "અહીં પ્રશ્નો પેસ્ટ કરો. સાચા જવાબની પાછળ ✔️ લગાવો.",
+            import_questions: "પ્રશ્નો ઇમ્પોર્ટ કરો", add_new_question: "+ નવો પ્રશ્ન ઉમેરો",
+            cancel: "રદ કરો", save_paper: "પેપર સાચવો", presets: "પ્રીસેટ્સ",
+            interface: "ઇન્ટરફેસ", custom_pages: "વધારાના પેજ", layout: "લેઆઉટ",
+            highlight: "હાઇલાઇટ", answer_key: "જવાબવહી", papers: "પેપર્સ",
+            built_in_presets: "બિલ્ટ-ઇન પ્રીસેટ્સ", user_saved_presets: "તમારા સાચવેલા પ્રીસેટ્સ",
+            no_presets_saved: "કોઈ પ્રીસેટ સાચવેલ નથી.", load: "લોડ કરો", delete: "ડિલીટ કરો",
+            dark_mode: "ડાર્ક મોડ", light_mode: "લાઇટ મોડ", system_theme: "સિસ્ટમ થીમ",
+            show_exam_tabs: "પરીક્ષા કેટેગરી ટેબ્સ બતાવો", theme: "થીમ",
+            pdf_download: "PDF ડાઉનલોડ", open_pdf_new_tab: "PDF નવી ટેબમાં",
+            edit: "ફેરફાર કરો", go_back: "< પાછા જાઓ", confirm_delete_paper: "શું તમે ચોક્કસ આ પેપર ડિલીટ કરવા માંગો છો?",
+            confirm_delete_category: "સાવચેત રહો! આ કેટેગરી અને તેની અંદરના બધા પેપર્સ ડિલીટ થઇ જશે. શું તમે ચોક્કસ છો?",
+            alert_preset_name: "કૃપા કરીને પ્રીસેટનું નામ દાખલ કરો.",
+            alert_preset_saved_1: "પ્રીસેટ", alert_preset_saved_2: "સફળતાપૂર્વક સાચવવામાં આવ્યું.",
+            alert_preset_loaded_1: "પ્રીસેટ", alert_preset_loaded_2: "સફળતાપૂર્વક લોડ થયું.",
+            alert_confirm_delete_1: "શું તમે ચોક્કસ પ્રીસેટ", alert_confirm_delete_2: "ડિલીટ કરવા માંગો છો?",
+            alert_category_exists: "આ નામની કેટેગરી પહેલાથી જ અસ્તિત્વમાં છે.",
+            alert_enter_title: "કૃપા કરીને પેપરનું શીર્ષક દાખલ કરો.",
+            error_no_valid_questions: "કોઈ માન્ય પ્રશ્નો મળ્યા નથી. કૃપા કરીને ફોર્મેટ તપાસો.",
+            generating_pdf: "PDF બનાવી રહ્યું છે, કૃપા કરીને રાહ જુઓ...",
+            generating_page: "પેજ બનાવી રહ્યું છે", pdf_link_generated: "તમારી PDF લિંક તૈયાર છે",
+            link_warning: "આ લિંક કામચલાઉ છે અને બ્રાઉઝર બંધ કરવાથી કામ કરવાનું બંધ કરી દેશે.",
+            copy_link: "લિંક કોપી કરો", link_copied: "લિંક કોપી થઇ ગઈ!", view_paper: "પેપર જુઓ",
+            no_results: "કોઈ પરિણામ મળ્યું નથી.", edit_paper: "પેપરમાં ફેરફાર કરો", create_new_paper: "નવું પેપર બનાવો",
+            question_placeholder: "અહીં પ્રશ્ન લખો...", no_papers_in_category: "આ કેટેગરીમાં કોઈ પેપર નથી.",
+            paper_size: "પેપરનું કદ", orientation: "ઓરિએન્ટેશન", questions_per_page: "દર પેજ પ્રશ્નો",
+            font_size: "ફોન્ટનું કદ", question_spacing: "પ્રશ્નો વચ્ચે જગ્યા", question_option_spacing: "પ્રશ્ન-વિકલ્પ વચ્ચે જગ્યા",
+            option_spacing: "વિકલ્પો વચ્ચે જગ્યા", line_height: "લાઇનની ઊંચાઈ", letter_spacing: "અક્ષરો વચ્ચે જગ્યા",
+            show_page_numbers: "પેજ નંબર બતાવો", show_question_numbers: "પ્રશ્ન નંબર બતાવો", show_options: "વિકલ્પો બતાવો",
+            show_divider: "કૉલમ વિભાજક બતાવો", show_vertical_line: "ઊભી લાઈન બતાવો", autofit_font: "ફોન્ટ ઓટો-ફિટ કરો",
+            question_color: "પ્રશ્નનો રંગ", use_question_color: "પ્રશ્ન માટે રંગ વાપરો", font_weight: "ફોન્ટની જાડાઈ",
+            highlight_color: "હાઇલાઇટ રંગ", highlight_opacity: "હાઇલાઇટ પારદર્શિતા", highlight_only_question: "ફક્ત પ્રશ્નને હાઇલાઇટ કરો",
+            show_answer_key: "જવાબવહી બતાવો", show_top_border: "ઉપરની બોર્ડર બતાવો", show_title: "શીર્ષક બતાવો",
+            answer_key_position: "જવાબવહીની સ્થિતિ", separator_spacing: "જવાબો વચ્ચે જગ્યા", force_bottom: "જવાબવહી નીચે રાખો",
+            vertical_position: "ઊભી સ્થિતિ", correct_answer_color: "સાચા જવાબનો રંગ", show_correct_answer: "સાચો જવાબ બતાવો",
+            show_tick_mark: "જવાબ પાછળ ટિક બતાવો (PDF)", // NEW
+            each_page: "દરેક પેજ પર", end_of_doc: "દસ્તાવેજના અંતમાં",
+            add_cover_page: "કવર પેજ ઉમેરો", add_toc_page: "અનુક્રમણિકા પેજ ઉમેરો",
+            cover_page: "કવર પેજ", toc_page: "અનુક્રમણિકા પેજ", remove: "દૂર કરો", pdf_page_num: "PDF પેજ નંબર:",
+            cover_school: "સંસ્થા/શાળા", cover_title: "પરીક્ષાનું શીર્ષક", cover_subject: "વિષય",
+            cover_standard: "ધોરણ", cover_marks: "કુલ ગુણ", cover_date: "તારીખ",
+            visible: "બતાવો", horizontal_pos: "આડી સ્થિતિ", vertical_pos: "ઊભી સ્થિતિ",
+            select_cover_preset: "કવર પેજ પ્રીસેટ પસંદ કરો", toc_title: "અનુક્રમણિકા",
+            toc_sr: "ક્રમ", toc_topic: "વિષય", toc_page_num: "પેજ નં.",
+            show_only_correct_answer: "ફક્ત સાચો જવાબ બતાવો",
+            show_option_labels: "વિકલ્પ લેબલ (A,B,C) બતાવો",
+            filter_imp: "🌟 IMP પ્રશ્નો",
+            force_two_columns: "હંમેશા બે કૉલમ રાખો (PDF)",
+            correct_answer_label_font_weight: "જવાબ લેબલની જાડાઈ",
+            top_margin: "ઉપરનું માર્જિન (PDF)",
+            correct_answer_font_weight: "જવાબ ટેક્સ્ટની જાડાઈ",
+            box_correct_answer: "જવાબની ફરતે બોક્સ બતાવો",
+            highlight_border_radius: "હાઇલાઇટની ગોળાઈ (radius)",
+            lock_question: "જવાબ લોક/અનલોક કરો",
+        },
+        en: {
+            settings: "Settings", language: "Language", save_new_preset: "Save New Preset",
+            preset_name: "Preset name...", save: "Save", app_title: "Professional Paper Generator",
+            app_subtitle: "Manage your exams and papers here", search_question: "Search Question",
+            search_question_placeholder: "Type any part of the question here...", search: "Search",
+            exam_categories: "Exam Categories", new_category_placeholder: "Add new category name...",
+            add: "Add", search_results: "Search Results", back_to_home: "< Home",
+            delete_this_exam: "Delete This Exam", search_paper_placeholder: "Search for paper...",
+            create_new_paper: "+ Create New Paper", details: "Details", questions: "Questions",
+            paper_title: "Paper Title", exam_category: "Exam Category",
+            legacy_importer: "Add Questions via Legacy Method (Paste Here)",
+            legacy_importer_placeholder: "Paste questions here. Add ✔️ after the correct answer.",
+            import_questions: "Import Questions", add_new_question: "+ Add New Question",
+            cancel: "Cancel", save_paper: "Save Paper", presets: "Presets",
+            interface: "Interface", custom_pages: "Custom Pages", layout: "Layout",
+            highlight: "Highlight", answer_key: "Answer Key", papers: "Papers",
+            built_in_presets: "Built-in Presets", user_saved_presets: "Your Saved Presets",
+            no_presets_saved: "No presets saved.", load: "Load", delete: "Delete",
+            dark_mode: "Dark Mode", light_mode: "Light Mode", system_theme: "System Theme",
+            show_exam_tabs: "Show Exam Category Tabs", theme: "Theme",
+            pdf_download: "Download PDF", open_pdf_new_tab: "Open PDF in New Tab",
+            edit: "Edit", go_back: "< Go Back", confirm_delete_paper: "Are you sure you want to delete this paper?",
+            confirm_delete_category: "Warning! This will delete the category and all papers inside it. Are you sure?",
+            alert_preset_name: "Please enter a preset name.",
+            alert_preset_saved_1: "Preset", alert_preset_saved_2: "saved successfully.",
+            alert_preset_loaded_1: "Preset", alert_preset_loaded_2: "loaded successfully.",
+            alert_confirm_delete_1: "Are you sure you want to delete the preset", alert_confirm_delete_2: "?",
+            alert_category_exists: "A category with this name already exists.",
+            alert_enter_title: "Please enter a paper title.",
+            error_no_valid_questions: "No valid questions found. Please check the format.",
+            generating_pdf: "Generating PDF, please wait...",
+            generating_page: "Generating page", pdf_link_generated: "Your PDF link is ready",
+            link_warning: "This link is temporary and will stop working if you close the browser.",
+            copy_link: "Copy Link", link_copied: "Link copied!", view_paper: "View Paper",
+            no_results: "No results found.", edit_paper: "Edit Paper", create_new_paper: "Create New Paper",
+            question_placeholder: "Type question here...", no_papers_in_category: "No papers in this category.",
+            paper_size: "Paper Size", orientation: "Orientation", questions_per_page: "Questions Per Page",
+            font_size: "Font Size", question_spacing: "Question Spacing", question_option_spacing: "Question-Option Spacing",
+            option_spacing: "Option Spacing", line_height: "Line Height", letter_spacing: "Letter Spacing",
+            show_page_numbers: "Show Page Numbers", show_question_numbers: "Show Question Numbers", show_options: "Show Options",
+            show_divider: "Show Column Divider", show_vertical_line: "Show Vertical Line", autofit_font: "Autofit Font",
+            question_color: "Question Color", use_question_color: "Use Custom Question Color", font_weight: "Font Weight",
+            highlight_color: "Highlight Color", highlight_opacity: "Highlight Opacity", highlight_only_question: "Highlight Only Question Text",
+            show_answer_key: "Show Answer Key", show_top_border: "Show Top Border", show_title: "Show Title",
+            answer_key_position: "Answer Key Position", separator_spacing: "Separator Spacing", force_bottom: "Force Key to Bottom",
+            vertical_position: "Vertical Position", correct_answer_color: "Correct Answer Color", show_correct_answer: "Show Correct Answer",
+            show_tick_mark: "Show tick mark after answer (PDF)", // NEW
+            each_page: "On Each Page", end_of_doc: "At End of Document",
+            add_cover_page: "Add Cover Page", add_toc_page: "Add Toc Page",
+            cover_page: "Cover Page", toc_page: "Table of Contents", remove: "Remove", pdf_page_num: "PDF Page Number:",
+            cover_school: "School/Institute", cover_title: "Exam Title", cover_subject: "Subject",
+            cover_standard: "Standard", cover_marks: "Total Marks", cover_date: "Date",
+            visible: "Visible", horizontal_pos: "Horizontal Position", vertical_pos: "Vertical Position",
+            select_cover_preset: "Select Cover Page Preset", toc_title: "Table of Contents",
+            toc_sr: "Sr.", toc_topic: "Topic", toc_page_num: "Page No.",
+            show_only_correct_answer: "Show Only Correct Answer",
+            show_option_labels: "Show Option Labels (A,B,C)",
+            filter_imp: "🌟 IMP Questions",
+            force_two_columns: "Always Use Two Columns (PDF)",
+            correct_answer_label_font_weight: "Answer Label Weight",
+            top_margin: "Top Margin (PDF)",
+            correct_answer_font_weight: "Answer Text Weight",
+            box_correct_answer: "Show Box Around Answer",
+            highlight_border_radius: "Highlight Border Radius",
+            lock_question: "Lock/Unlock Answer",
+        }
+    };
+
+    function t(key) {
+        const lang = appSettings.ui.language || 'gu';
+        return translations[lang][key] || key.replace(/_/g, ' ');
+    }
+
+    function updateUIText() {
+        document.querySelectorAll('[data-lang-key]').forEach(el => {
+            const key = el.dataset.langKey;
+            el.textContent = t(key);
+        });
+        document.querySelectorAll('[data-lang-key-placeholder]').forEach(el => {
+            const key = el.dataset.langKeyPlaceholder;
+            el.placeholder = t(key);
+        });
+        dom.papersViewTitle.textContent = examCategories.find(e => e.id === currentExamId)?.name || '';
+        if (builtInPresets.aesthetic) builtInPresets.aesthetic.name = t('aesthetic');
+    }
+    
+    const settingTabs = { 
+        'presets': renderPresetsTab, 'interface': renderUITab, 
+        'custom_pages': renderCustomPagesTab, 'layout': renderLayoutTab, 
+        'highlight': renderHighlightTab, 'answer_key': renderAnswerKeyTab 
+    };
+    
+    function createToggle(id, langKey, checked) { return `<label for="${id}" class="flex items-center justify-between cursor-pointer"><span class="text-sm font-medium text-gray-700 dark:text-gray-300" data-lang-key="${langKey}">${t(langKey)}</span><div class="relative"><input type="checkbox" id="${id}" class="sr-only toggle-checkbox" ${checked ? 'checked' : ''}><div class="toggle-bg bg-gray-200 dark:bg-gray-600 w-12 h-6 rounded-full"></div><div class="toggle-dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform"></div></div></label>`; }
+    function createRangeWithNumberInput(idPrefix, langKey, value, min, max, step, unitLabel = '') { return `<div><label for="${idPrefix}-range" class="block text-sm font-medium text-gray-700 dark:text-gray-300" data-lang-key="${langKey}">${t(langKey)}</label><div class="flex items-center gap-2 mt-1"><input type="range" id="${idPrefix}-range" value="${value}" min="${min}" max="${max}" step="${step}" class="w-full h-2 bg-gray-200 dark:bg-gray-600 rounded-lg appearance-none cursor-pointer"><input type="number" id="${idPrefix}-number" value="${value}" min="${min}" max="${max}" step="${step}" class="form-input w-24 text-center"><span class="text-sm text-gray-500 dark:text-gray-400">${unitLabel}</span></div></div>`; }
+    function createSelect(id, langKey, options, selected) { return `<div><label class="block text-sm font-medium dark:text-gray-300" data-lang-key="${langKey}">${t(langKey)}</label><select id="${id}" class="form-input mt-1">${options.map(o => `<option value="${o.value}" ${selected === o.value ? 'selected' : ''}>${o.text}</option>`).join('')}</select></div>`;}
+    
+    function createColorInput(id, langKey, value) {
+        const swatchesHtml = appSettings.ui.savedColors.map(color => 
+            `<div class="color-swatch" style="background-color: ${color};" data-color="${color}" data-target-id="${id}"></div>`
+        ).join('');
+
+        return `
+            <div class="color-input-root" data-id="${id}">
+                <div class="flex items-center justify-between">
+<span class="text-sm font-medium text-gray-700 dark:text-gray-300" data-lang-key="${langKey}">${t(langKey)}</span>
+                    <div class="color-input-container">
+                        <div class="color-input-wrapper">
+                            <div class="color-preview" style="background-color: ${value};"></div>
+                            <input type="color" value="${value}">
+                        </div>
+                        <input type="text" class="color-text-input" value="${value.toUpperCase()}">
+                        <button class="save-color-btn" title="Save this color">+</button>
+                    </div>
+                </div>
+                <div class="color-swatches">${swatchesHtml}</div>
+            </div>`;
+    }
+
+    function createAccordionItem(langKey, contentHtml, isOpen = false) {
+        const simpleNames = {
+            'General': 'General', 'Spacing': 'Spacing', 'Fonts & Colors': 'Fonts & Colors', 
+            'Visibility': 'Visibility', 'Styling': 'Styling', 'Positioning': 'Positioning'
+        };
+        const displayName = simpleNames[langKey] || t(langKey);
+        
+        return `
+            <div class="accordion-item mb-2">
+                <div class="accordion-header ${isOpen ? 'open' : ''}">
+                    <span>${displayName}</span>
+                    <span class="accordion-icon">▼</span>
+                </div>
+                <div class="accordion-content">
+                    <div class="space-y-4">${contentHtml}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderPresetsTab() {
+        const userPresetsHtml = settingsPresets.map((preset, index) => `<div class="flex justify-between items-center p-2 border-b dark:border-gray-600"><span class="font-semibold">${preset.name}</span><div class="flex gap-2"><button class="bg-blue-500 text-white px-3 py-1 text-sm rounded hover:bg-blue-600 load-user-preset-btn" data-index="${index}" data-lang-key="load">${t('load')}</button><button class="bg-red-500 text-white px-3 py-1 text-sm rounded hover:bg-red-600 delete-preset-btn" data-index="${index}" data-lang-key="delete">${t('delete')}</button></div></div>`).join('');
+        const builtInPresetsHtml = Object.keys(builtInPresets).map(key => `<div class="flex justify-between items-center p-2 border-b dark:border-gray-600"><span class="font-semibold">${builtInPresets[key].name}</span><div class="flex gap-2"><button class="bg-purple-500 text-white px-3 py-1 text-sm rounded hover:bg-purple-600 load-builtin-preset-btn" data-key="${key}" data-lang-key="load">${t('load')}</button></div></div>`).join('');
+
+        return `<div class="space-y-4"><h3 class="text-2xl font-bold mb-4" data-lang-key="presets">${t('presets')}</h3><div class="p-4 border dark:border-gray-600 rounded-lg"><h3 class="font-bold text-lg mb-2" data-lang-key="built_in_presets">${t('built_in_presets')}</h3><div>${builtInPresetsHtml}</div></div><div class="p-4 border dark:border-gray-600 rounded-lg"><h3 class="font-bold text-lg mb-2" data-lang-key="user_saved_presets">${t('user_saved_presets')}</h3><div id="presets-list-container" class="space-y-2">${settingsPresets.length > 0 ? userPresetsHtml : `<p class="text-gray-500" data-lang-key="no_presets_saved">${t('no_presets_saved')}</p>`}</div></div></div>`;
+    }
+
+    function renderUITab() { 
+        const themeOptions = `
+            <div class="flex items-center gap-4 p-2">
+              <label data-lang-key="theme" class="font-medium">${t('theme')}</label>
+              <select id="theme-switcher" class="form-input">
+                <option value="light" ${appSettings.ui.theme === 'light' ? 'selected' : ''} data-lang-key="light_mode">${t('light_mode')}</option>
+                <option value="dark" ${appSettings.ui.theme === 'dark' ? 'selected' : ''} data-lang-key="dark_mode">${t('dark_mode')}</option>
+                <option value="system" ${appSettings.ui.theme === 'system' ? 'selected' : ''} data-lang-key="system_theme">${t('system_theme')}</option>
+              </select>
+            </div>
+        `;
+        return `<div><h3 class="text-2xl font-bold mb-4" data-lang-key="interface">${t('interface')}</h3><div class="space-y-4">${themeOptions}<div class="p-2">${createToggle('ui-showExamTabs', 'show_exam_tabs', appSettings.ui.showExamTabs)}</div></div></div>`; 
+    }
+
+    function renderCustomPagesTab() {
+        const pagesHtml = appSettings.customPages.map((page, index) => {
+            const isCover = page.type === 'cover';
+            let contentFields = '';
+            if (isCover) {
+                contentFields = Object.entries(page.content).map(([key, item]) => 
+                    createAccordionItem(`cover_${key}`, `
+                        <div class="flex items-center justify-between">
+                            <input type="text" value="${item.label}" class="form-input text-sm p-1 border-dashed custom-page-input" data-index="${index}" data-field="${key}" data-prop="label">
+                            ${createToggle(`custom-visible-${index}-${key}`, 'visible', item.visible)}
+                        </div>
+                        <input type="${key === 'date' ? 'date' : 'text'}" value="${item.value}" class="form-input mt-2 custom-page-input" data-index="${index}" data-field="${key}" data-prop="value">
+                        ${createRangeWithNumberInput(`custom-fontSize-${index}-${key}`, 'font_size', item.fontSize, 8, 72, 1, 'pt')}
+                        ${createRangeWithNumberInput(`custom-x-${index}-${key}`, 'horizontal_pos', item.x, 0, 100, 1, '%')}
+                        ${createRangeWithNumberInput(`custom-y-${index}-${key}`, 'vertical_pos', item.y, 0, 100, 1, '%')}
+                    `)
+                ).join('');
+            } else {
+                contentFields = `<div class="p-2 border dark:border-gray-600 rounded-md"><textarea class="form-input custom-page-input" data-index="${index}" data-field="content" rows="4" placeholder="e.g, 1, Chapter 1, 5">${page.content.content}</textarea></div>`;
+            }
+
+            return `<div class="p-3 border dark:border-gray-600 rounded-lg space-y-2 bg-gray-50 dark:bg-gray-700"><div class="flex justify-between items-center"><strong class="text-lg">${isCover ? t('cover_page') : t('toc_page')}</strong><button class="text-red-500 hover:text-red-400 font-bold remove-page-btn" data-index="${index}" data-lang-key="remove">${t('remove')}</button></div><div class="flex items-center gap-2"><label data-lang-key="pdf_page_num" class="text-sm font-medium">${t('pdf_page_num')}</label><input type="number" class="form-input w-24 custom-page-input" data-index="${index}" data-field="pageNumber" value="${page.pageNumber}" min="1"></div><div class="space-y-2 mt-2">${contentFields}</div></div>`;
+        }).join('');
+
+        return `<div class="space-y-4"><h3 class="text-2xl font-bold mb-4" data-lang-key="custom_pages">${t('custom_pages')}</h3><div class="p-4 border dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-700 space-y-3"><div class="flex items-center gap-4"><button id="add-cover-page-btn" class="bg-blue-100 text-blue-800 p-2 rounded w-full hover:bg-blue-200" data-lang-key="add_cover_page">${t('add_cover_page')}</button></div><div class="flex items-center gap-4"><button id="add-toc-page-btn" class="bg-green-100 text-green-800 p-2 rounded w-full hover:bg-green-200" data-lang-key="add_toc_page">${t('add_toc_page')}</button></div></div><div id="custom-pages-list" class="space-y-4 mt-4">${pagesHtml}</div></div>`;
+    }
+    
+    function renderLayoutTab() { 
+        const { layout } = appSettings; 
+        const generalSettings = `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${createSelect('layout-pageSize', 'paper_size', [{value:'a4',text:'A4'},{value:'a3',text:'A3'},{value:'letter',text:'Letter'}], layout.pageSize)}${createSelect('layout-orientation', 'orientation', [{value:'p',text: 'Portrait'},{value:'l',text: 'Landscape'}], layout.orientation)}</div><div class="mt-4">${createRangeWithNumberInput('layout-questionsPerPage', 'questions_per_page', layout.questionsPerPage, 1, 100, 1)}</div><div class="mt-4">${createRangeWithNumberInput('layout-pdfTopMargin', 'top_margin', layout.pdfTopMargin, 0, 50, 1, 'px')}</div>`;
+        const spacingSettings = `${createRangeWithNumberInput('layout-questionSpacing', 'question_spacing', layout.questionSpacing, 0, 50, 1, 'px')}${createRangeWithNumberInput('layout-questionOptionSpacing', 'question_option_spacing', layout.questionOptionSpacing, 0, 20, 1, 'px')}${createRangeWithNumberInput('layout-optionSpacing', 'option_spacing', layout.optionSpacing, 0, 20, 1, 'px')}`;
+        const fontSettings = `${createRangeWithNumberInput('layout-mainFontSize', 'font_size', layout.mainFontSize, 5, 20, 1, 'pt')}${createRangeWithNumberInput('layout-lineHeight', 'line_height', layout.lineHeight, 1.0, 3.0, 0.1)}${createRangeWithNumberInput('layout-letterSpacing', 'letter_spacing', layout.letterSpacing, -2, 5, 0.1, 'px')}<div class="p-2 border dark:border-gray-600 rounded mt-4"><div class="space-y-3">${createColorInput('layout-questionColor', 'question_color', layout.questionColor)}${createToggle('layout-useQuestionColor', 'use_question_color', layout.useQuestionColor)}${createSelect('layout-questionFontWeight', 'font_weight', [{value:'normal',text: 'Normal'},{value:'bold',text: 'Bold'}], layout.questionFontWeight)}</div></div>`;
+        const visibilitySettings = `
+            ${createToggle('layout-showPageNumber', 'show_page_numbers', layout.showPageNumber)}
+            ${createToggle('layout-showQuestionNumbers', 'show_question_numbers', layout.showQuestionNumbers)}
+            ${createToggle('layout-showOptions', 'show_options', layout.showOptions)}
+            ${createToggle('layout-showOptionLabels', 'show_option_labels', layout.showOptionLabels)}
+            ${createToggle('layout-showOnlyCorrectAnswer', 'show_only_correct_answer', layout.showOnlyCorrectAnswer)}
+            ${createToggle('layout-showDivider', 'show_divider', layout.showDivider)}
+            ${createToggle('layout-showVerticalLine', 'show_vertical_line', layout.showVerticalLine)}
+            ${createToggle('layout-autoFit', 'autofit_font', layout.autoFit)}
+            ${createToggle('layout-forceTwoColumns', 'force_two_columns', layout.forceTwoColumns)}
+            <div class="p-2 border dark:border-gray-600 rounded mt-4 space-y-3">
+                ${createSelect('layout-correctAnswerLabelFontWeight', 'correct_answer_label_font_weight', [{value:'normal',text: 'Normal'},{value:'bold',text: 'Bold'}], layout.correctAnswerLabelFontWeight)}
+                ${createSelect('layout-correctAnswerFontWeight', 'correct_answer_font_weight', [{value:'normal',text: 'Normal'},{value:'bold',text: 'Bold'}], layout.correctAnswerFontWeight)}
+                ${createToggle('layout-boxCorrectAnswer', 'box_correct_answer', layout.boxCorrectAnswer)}
+            </div>
+            `;
+        
+        return `<div><h3 class="text-2xl font-bold mb-4" data-lang-key="layout">${t('layout')}</h3><div class="space-y-2">${createAccordionItem('General', generalSettings, true)}${createAccordionItem('Spacing', spacingSettings)}${createAccordionItem('Fonts & Colors', fontSettings)}${createAccordionItem('Visibility', visibilitySettings)}</div></div>`; 
+    }
+function renderHighlightTab() { 
+        return `<div><h3 class="text-2xl font-bold mb-4" data-lang-key="highlight">${t('highlight')}</h3><div class="space-y-4 p-4 border dark:border-gray-600 rounded-lg">${createColorInput('highlight-color', 'highlight_color', appSettings.highlight.color)}${createRangeWithNumberInput('highlight-opacity', 'highlight_opacity', appSettings.highlight.opacity, 0.1, 1, 0.1)}${createRangeWithNumberInput('highlight-borderRadius', 'highlight_border_radius', appSettings.highlight.borderRadius, 0, 25, 1, 'px')}<div class="pt-2">${createToggle('highlight-onlyQuestion', 'highlight_only_question', appSettings.highlight.onlyQuestion)}</div></div></div>`; 
+    }
+
+    function renderAnswerKeyTab() { 
+        const { answerKey } = appSettings; 
+        const generalSettings = `${createToggle('answerKey-showAnswerKey', 'show_answer_key', answerKey.showAnswerKey)}${createToggle('answerKey-showTitle', 'show_title', answerKey.showTitle)}${createSelect('answerKey-position', 'answer_key_position', [{value:'eachPage',text: t('each_page')},{value:'endOfDoc',text:t('end_of_doc')}], answerKey.position)}`;
+        const stylingSettings = `${createRangeWithNumberInput('answerKey-fontSize', 'font_size', answerKey.fontSize, 1, 18, 1, 'pt')}<div class="p-2 border dark:border-gray-600 rounded"><div class="space-y-3">${createColorInput('answerKey-correctAnsColor', 'correct_answer_color', answerKey.correctAnsColor)}${createToggle('answerKey-showCorrectAns', 'show_correct_answer', answerKey.showCorrectAns)}${createToggle('answerKey-showCorrectAnsInPdf', 'show_tick_mark', answerKey.showCorrectAnsInPdf)}${createSelect('answerKey-correctAnsFontWeight', 'font_weight', [{value:'normal',text: 'Normal'},{value:'bold',text: 'Bold'}], answerKey.correctAnsFontWeight)}</div></div>`;
+        const positioningSettings = `${createToggle('answerKey-showTopBorder', 'show_top_border', answerKey.showTopBorder)}${createRangeWithNumberInput('answerKey-separatorSpacing', 'separator_spacing', answerKey.separatorSpacing, 0, 20, 1, 'px')}${createToggle('answerKey-forceBottom', 'force_bottom', answerKey.forceBottom)}${createRangeWithNumberInput('answerKey-verticalPosition', 'vertical_position', answerKey.verticalPosition, 0, 50, 1, 'px')}`;
+        
+        return `<div><h3 class="text-2xl font-bold mb-4" data-lang-key="answer_key">${t('answer_key')}</h3><div class="space-y-2">${createAccordionItem('General', generalSettings, true)}${createAccordionItem('Styling', stylingSettings)}${createAccordionItem('Positioning', positioningSettings)}</div></div>`;
+    }
+
+    function saveState() {
+        try {
+            localStorage.setItem('paperGenSettingsV19', JSON.stringify(appSettings));
+            localStorage.setItem('questionPapersV19', JSON.stringify(papers));
+            localStorage.setItem('examCategoriesV19', JSON.stringify(examCategories));
+            localStorage.setItem('paperGenPresetsV19', JSON.stringify(settingsPresets));
+        } catch (e) {
+            console.error("Failed to save state:", e);
+            alert("Could not save data. Your browser's storage might be full.");
+        }
+    }
+
+    function loadState() {
+        const savedSettings = localStorage.getItem('paperGenSettingsV19');
+        const loadedSettings = savedSettings ? JSON.parse(savedSettings) : {};
+        
+        appSettings = {
+            ...JSON.parse(JSON.stringify(defaultSettings)),
+            ...loadedSettings,
+            layout: { ...defaultSettings.layout, ...(loadedSettings.layout || {}) },
+            highlight: { ...defaultSettings.highlight, ...(loadedSettings.highlight || {}) },
+            answerKey: { ...defaultSettings.answerKey, ...(loadedSettings.answerKey || {}) },
+            ui: { ...defaultSettings.ui, ...(loadedSettings.ui || {}) }
+        };
+        
+        papers = JSON.parse(localStorage.getItem('questionPapersV19') || '[]');
+        examCategories = JSON.parse(localStorage.getItem('examCategoriesV19') || '[{"id":"exam_default_1","name":"સાપ્તાહિક ટેસ્ટ"},{"id":"exam_default_2","name":"સત્રાંત પરીક્ષા"}]');
+        settingsPresets = JSON.parse(localStorage.getItem('paperGenPresetsV19') || '[]');
+        
+        dom.languageSwitcher.value = appSettings.ui.language;
+        updateUIText();
+        setTheme(appSettings.ui.theme, true);
+    }
+const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function handleThemeChange(event) {
+        if (appSettings.ui.theme === 'system') {
+            if (event.matches) {
+                document.body.classList.add('dark');
+            } else {
+                document.body.classList.remove('dark');
+            }
+        }
+    }
+    
+    function setTheme(theme, isInitialLoad = false) {
+        if (!isInitialLoad) {
+           appSettings.ui.theme = theme;
+        }
+        mediaQuery.removeEventListener('change', handleThemeChange);
+        
+        if (theme === 'dark') {
+            document.body.classList.add('dark');
+        } else if (theme === 'light') {
+            document.body.classList.remove('dark');
+        } else { // System theme
+            if (mediaQuery.matches) {
+                document.body.classList.add('dark');
+            } else {
+                document.body.classList.remove('dark');
+            }
+            mediaQuery.addEventListener('change', handleThemeChange);
+        }
+
+        if (!isInitialLoad) {
+            saveState();
+        }
+    }
+
+    function showView(viewId) {
+        ['home-view', 'papers-view', 'main-content-area', 'search-results-view'].forEach(id => {
+            const el = document.getElementById(id); if (el) el.classList.add('hidden');
+        });
+        const viewToShow = document.getElementById(viewId);
+        if(viewToShow) viewToShow.classList.remove('hidden');
+    }
+
+    function toggleSidebar(show) {
+        if (show) {
+            renderSettings(); 
+            dom.settingsSidebar.classList.add('open');
+            dom.sidebarBackdrop.classList.remove('hidden');
+        } else {
+            dom.settingsSidebar.classList.remove('open');
+            dom.sidebarBackdrop.classList.add('hidden');
+        }
+    }
+function openSettingsContent() {
+        dom.settingsView.classList.remove('hidden');
+        toggleSidebar(false);
+    }
+
+    function renderHomePage() {
+        updateUIText();
+        if (appSettings.ui.showExamTabs) {
+            dom.examTabsContainer.classList.remove('hidden');
+            dom.allPapersContainer.classList.add('hidden');
+            renderExamTabs();
+        } else {
+            dom.examTabsContainer.classList.add('hidden');
+            dom.allPapersContainer.classList.remove('hidden');
+            renderAllPapersList();
+        }
+    }
+
+    function renderAllPapersList() {
+        dom.allPapersContainer.innerHTML = papers.map(paper => `<li class="p-4 border dark:border-gray-600 rounded-lg cursor-pointer hover:bg-blue-50 dark:hover:bg-gray-700 flex justify-between items-center" onclick="displayPaper('${paper.id}')"><div><p class="font-semibold text-lg">${paper.title}</p><p class="text-sm text-gray-500">${examCategories.find(e => e.id === paper.examId)?.name || 'N/A'}</p></div><span class="text-2xl text-gray-400">&rarr;</span></li>`).join('');
+    }
+
+    function renderExamTabs() {
+        dom.examTabsContainer.innerHTML = examCategories.map(exam => `
+            <div class="exam-tab border dark:border-gray-600 rounded-lg p-4 text-left w-full hover:shadow-lg relative flex flex-col justify-between bg-white dark:bg-gray-800 transition-shadow" data-exam-id="${exam.id}">
+                <div class="exam-tab-display flex-grow cursor-pointer">
+                    <h3 class="text-xl font-bold pointer-events-none text-gray-800 dark:text-gray-100">${exam.name}</h3>
+                    <p class="text-gray-500 dark:text-gray-400 pointer-events-none">${papers.filter(p => p.examId === exam.id).length} ${t('papers')}</p>
+                </div>
+                <div class="exam-tab-edit hidden mt-2">
+                    <input type="text" class="form-input exam-name-edit-input" value="${exam.name}">
+                    <div class="flex gap-2 mt-2">
+                        <button class="bg-green-500 text-white px-2 py-1 rounded text-sm exam-name-save-btn" data-lang-key="save">${t('save')}</button>
+                        <button class="bg-gray-300 px-2 py-1 rounded text-sm exam-name-cancel-btn" data-lang-key="cancel">${t('cancel')}</button>
+                    </div>
+                </div>
+                <div class="absolute top-2 right-2">
+                    <button class="text-gray-500 hover:text-gray-800 dark:hover:text-white p-1 rounded-full exam-action-menu-btn">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+                    </button>
+                    <div class="exam-action-dropdown hidden absolute right-0 mt-2 w-32 bg-white dark:bg-gray-700 border dark:border-gray-600 rounded-md shadow-lg z-20">
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 exam-edit-btn" data-lang-key="edit">${t('edit')}</a>
+                        <a href="#" class="block px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-600 exam-delete-btn" data-lang-key="delete">${t('delete')}</a>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderPaperList() {
+        dom.paperList.innerHTML = '';
+        const filteredPapers = papers.filter(p => p.examId === currentExamId && p.title.toLowerCase().includes(dom.searchInput.value.toLowerCase()));
+        if (filteredPapers.length === 0) {
+            dom.paperList.innerHTML = `<li class="p-4 text-center text-gray-500" data-lang-key="no_papers_in_category">${t('no_papers_in_category')}</li>`; return;
+        }
+        filteredPapers.forEach((paper) => {
+            const li = document.createElement('li');
+            li.className = `p-4 border dark:border-gray-600 rounded-lg cursor-pointer hover:bg-blue-50 dark:hover:bg-gray-700 flex justify-between items-center`;
+            li.innerHTML = `<div><p class="font-semibold text-lg">${paper.title}</p><p class="text-sm text-gray-500">${paper.questions.length} ${t('questions')}</p></div><span class="text-2xl text-gray-400">&rarr;</span>`;
+            li.addEventListener('click', () => displayPaper(paper.id));
+            dom.paperList.appendChild(li);
+        });
+    }
+    
+    let isHighlightFiltered = false;
+
+    function renderPaperContent(paper, filterHighlighted) {
+        const container = document.getElementById('paper-content-inner');
+        if (!container) return;
+        const questionsToRender = filterHighlighted ? paper.questions.filter(q => q.highlight) : paper.questions;
+        container.innerHTML = questionsToRender.map((q, i) => {
+            const originalIndex = paper.questions.indexOf(q) + 1;
+            return `<div class="mb-4 ${q.highlight ? 'bg-yellow-100 dark:bg-yellow-900/50 p-2 rounded' : ''}">
+                        <div class="flex">
+                            <span class="font-bold mr-2">${originalIndex}.</span>
+                            <p>${q.text}</p>
+                        </div>
+                        <ol class="list-none mt-2 pl-6">${q.options.map((o, j) => `<li><span class="font-mono mr-2">${String.fromCharCode(65+j)})</span>${o}</li>`).join('')}</ol>
+                    </div>`;
+        }).join('');
+    }
+
+    function displayPaper(id) {
+        const paper = papers.find(p => p.id === id); if (!paper) return;
+        currentPaperId = id;
+        isHighlightFiltered = false; // Reset filter on showing a new paper
+        
+        const hasHighlightedQuestions = paper.questions.some(q => q.highlight);
+        const filterButtonHtml = hasHighlightedQuestions ? `<button id="filter-imp-btn" class="bg-yellow-400 text-black font-bold py-2 px-4 rounded-lg" data-lang-key="filter_imp">${t('filter_imp')}</button>` : '';
+
+        dom.mainContentArea.innerHTML = `<div class="sticky top-0 bg-white dark:bg-gray-800 shadow-md z-20 no-print"><div class="p-4 flex justify-between items-center"><button id="back-to-papers-list" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold" data-lang-key="go_back">${t('go_back')}</button><div class="flex gap-2">${filterButtonHtml}<button id="edit-btn-sticky" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-lg" data-lang-key="edit">${t('edit')}</button><button id="delete-btn-sticky" class="bg-red-700 text-white font-bold py-2 px-4 rounded-lg" data-lang-key="delete">${t('delete')}</button></div></div></div><div id="paper-view" class="bg-white dark:bg-gray-900 p-4 md:p-8"><div class="no-print mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border dark:border-gray-700"><div id="pdf-export-controls"><div id="pdf-export-progress" class="hidden mb-4 w-full bg-gray-200 dark:bg-gray-700 rounded-full h-8"><div id="pdf-progress-bar" class="bg-green-600 h-8 rounded-full flex items-center justify-center text-white font-bold" style="width:0%"></div><p id="pdf-progress-text" class="text-center text-sm mt-1"></p></div><div id="pdf-buttons-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"><button id="export-pdf-btn-inner" class="w-full bg-red-500 text-white font-bold p-2 rounded-lg flex items-center justify-center" data-lang-key="pdf_download">${t('pdf_download')}</button><button id="open-pdf-btn-inner" class="w-full bg-blue-500 text-white font-bold p-2 rounded-lg flex items-center justify-center" data-lang-key="open_pdf_new_tab">${t('open_pdf_new_tab')}</button></div></div></div><div id="print-area"><div class="flex justify-between items-center border-b-2 dark:border-gray-600 pb-4 mb-6"><h2 class="text-3xl font-bold">${paper.title}</h2><h3 class="text-xl font-semibold text-gray-600 dark:text-gray-300">${paper.questions.length} ${t('questions')}</h3></div><div id="paper-content-inner" class="text-sm"></div></div></div>`;
+        
+        renderPaperContent(paper, false);
+        updateUIText();
+        
+        document.getElementById('back-to-papers-list').addEventListener('click', () => { showView(appSettings.ui.showExamTabs ? 'papers-view' : 'home-view'); });
+        document.getElementById('export-pdf-btn-inner').addEventListener('click', () => generatePdf('save'));
+        document.getElementById('open-pdf-btn-inner').addEventListener('click', () => generatePdf('open'));
+        document.getElementById('edit-btn-sticky').addEventListener('click', () => openModal(paper));
+        document.getElementById('delete-btn-sticky').addEventListener('click', () => { if (confirm(t('confirm_delete_paper'))) { papers = papers.filter(p => p.id !== id); saveState(); showView('home-view'); renderHomePage(); } });
+        
+        const filterBtn = document.getElementById('filter-imp-btn');
+        if (filterBtn) {
+            filterBtn.addEventListener('click', () => {
+                isHighlightFiltered = !isHighlightFiltered;
+                filterBtn.classList.toggle('bg-green-500', isHighlightFiltered);
+                filterBtn.classList.toggle('bg-yellow-400', !isHighlightFiltered);
+                renderPaperContent(paper, isHighlightFiltered);
+            });
+        }
+        
+        showView('main-content-area');
+    }
+function renderSettings() {
+        dom.settingsNavLinks.innerHTML = Object.keys(settingTabs).map((tabKey) => `<a class="sidebar-link" data-tab="${tabKey}" data-lang-key="${tabKey}">${t(tabKey)}</a>`).join('');
+        dom.tabContentContainer.innerHTML = Object.entries(settingTabs).map(([tabKey, renderFunc]) => `<div id="content-${tabKey.replace(/\s+/g, '')}" class="tab-content">${renderFunc()}</div>`).join('');
+    }
+
+    function handleSettingsLinkClick(e) {
+        if (e.target.classList.contains('sidebar-link')) {
+            const tabName = e.target.dataset.tab;
+            dom.settingsNavLinks.querySelectorAll('.sidebar-link').forEach(btn => btn.classList.remove('active'));
+            e.target.classList.add('active');
+            
+            dom.tabContentContainer.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            const activeContentContainer = document.getElementById(`content-${tabName.replace(/\s+/g, '')}`);
+            if (activeContentContainer) {
+                activeContentContainer.innerHTML = settingTabs[tabName]();
+                activeContentContainer.classList.add('active');
+            }
+            openSettingsContent();
+        } 
+    }
+
+    function updateSettingFromInput(inputId, value) {
+        const parts = inputId.split('-');
+        const category = parts.shift();
+        const settingKey = parts[0];
+       
+        if(appSettings[category] && typeof appSettings[category][settingKey] !== 'undefined'){
+            const isBooleanField = typeof defaultSettings[category][settingKey] === 'boolean';
+            appSettings[category][settingKey] = isBooleanField ? value : (typeof value === 'number' ? value : value);
+            saveState();
+        }
+    }
+
+    function updateSettingFromColorInput(id, value) {
+        const parts = id.split('-');
+        const category = parts[0]; 
+        const settingId = parts[1];
+        if (appSettings[category] && appSettings[category][settingId] !== undefined) {
+            appSettings[category][settingId] = value;
+            saveState();
+        }
+    }
+
+    function renderCustomPagesList() {
+        const container = document.getElementById('custom-pages-list'); if (!container) return;
+        const pagesHtml = appSettings.customPages.map((page, index) => {
+            const isCover = page.type === 'cover';
+            let contentFields = '';
+            if (isCover) {
+                contentFields = Object.entries(page.content).map(([key, item]) => 
+                    createAccordionItem(`cover_${key}`, `
+                        <div class="flex items-center justify-between">
+                            <input type="text" value="${item.label}" class="form-input text-sm p-1 border-dashed custom-page-input" data-index="${index}" data-field="${key}" data-prop="label">
+                            ${createToggle(`custom-visible-${index}-${key}`, 'visible', item.visible)}
+                        </div>
+                        <input type="${key === 'date' ? 'date' : 'text'}" value="${item.value}" class="form-input mt-2 custom-page-input" data-index="${index}" data-field="${key}" data-prop="value">
+                        ${createRangeWithNumberInput(`custom-fontSize-${index}-${key}`, 'font_size', item.fontSize, 8, 72, 1, 'pt')}
+                        ${createRangeWithNumberInput(`custom-x-${index}-${key}`, 'horizontal_pos', item.x, 0, 100, 1, '%')}
+                        ${createRangeWithNumberInput(`custom-y-${index}-${key}`, 'vertical_pos', item.y, 0, 100, 1, '%')}
+                    `)
+                ).join('');
+            } else {
+                contentFields = `<div class="p-2 border dark:border-gray-600 rounded-md"><textarea class="form-input custom-page-input" data-index="${index}" data-field="content" rows="4" placeholder="e.g, 1, Chapter 1, 5">${page.content.content}</textarea></div>`;
+            }
+
+            return `<div class="p-3 border dark:border-gray-600 rounded-lg space-y-2 bg-gray-50 dark:bg-gray-700"><div class="flex justify-between items-center"><strong class="text-lg">${isCover ? t('cover_page') : t('toc_page')}</strong><button class="text-red-500 hover:text-red-400 font-bold remove-page-btn" data-index="${index}" data-lang-key="remove">${t('remove')}</button></div><div class="flex items-center gap-2"><label data-lang-key="pdf_page_num" class="text-sm font-medium">${t('pdf_page_num')}</label><input type="number" class="form-input w-24 custom-page-input" data-index="${index}" data-field="pageNumber" value="${page.pageNumber}" min="1"></div><div class="space-y-2 mt-2">${contentFields}</div></div>`;
+        }).join('');
+        container.innerHTML = pagesHtml;
+    }
+function addCustomPages(type, presetKey = null) {
+        let newPage;
+        if (type === 'cover') {
+            const preset = coverPagePresets[presetKey] || coverPagePresets.classic;
+            newPage = { type: 'cover', pageNumber: appSettings.customPages.length + 1, content: JSON.parse(JSON.stringify(preset.content)) };
+        } else { 
+            newPage = { type: 'toc', pageNumber: appSettings.customPages.length + 1, content: { content: `1, વિજ્ઞાન પ્રકરણ 1, 5\n2, ગણિત પ્રકરણ 2, 15` } }; 
+        }
+        appSettings.customPages.push(newPage);
+        saveState();
+        renderCustomPagesList();
+    }
+
+    function saveSettingsPreset() {
+        const name = dom.newPresetName.value.trim();
+        if (!name) { alert(t('alert_preset_name')); return; }
+        settingsPresets.push({ name, settings: JSON.parse(JSON.stringify(appSettings)) });
+        saveState(); dom.newPresetName.value = '';
+        const presetsTab = dom.settingsNavLinks.querySelector('[data-tab="presets"]');
+        if (presetsTab && presetsTab.classList.contains('active')) { dom.tabContentContainer.querySelector('#content-presets').innerHTML = renderPresetsTab(); }
+        alert(`${t('alert_preset_saved_1')} "${name}" ${t('alert_preset_saved_2')}`);
+    }
+
+    function loadSettingsPreset(index) {
+        if (settingsPresets[index]) {
+            appSettings = JSON.parse(JSON.stringify(settingsPresets[index].settings));
+            saveState(); // Save after loading to make it persistent
+            const activeTab = dom.settingsNavLinks.querySelector('.sidebar-link.active');
+            if(activeTab) {
+                const tabName = activeTab.dataset.tab;
+                document.getElementById(`content-${tabName.replace(/\s+/g, '')}`).innerHTML = settingTabs[tabName]();
+            }
+            alert(`${t('alert_preset_loaded_1')} "${settingsPresets[index].name}" ${t('alert_preset_loaded_2')}`);
+        }
+    }
+
+    function loadBuiltInPreset(key) {
+        if (builtInPresets[key]) {
+            const presetToLoad = builtInPresets[key].settings;
+            Object.keys(presetToLoad).forEach(category => {
+                if (appSettings[category]) {
+                    appSettings[category] = { ...appSettings[category], ...presetToLoad[category] };
+                }
+            });
+            saveState(); // Save after loading
+            const activeTab = dom.settingsNavLinks.querySelector('.sidebar-link.active');
+            if(activeTab) {
+                const tabName = activeTab.dataset.tab;
+                document.getElementById(`content-${tabName.replace(/\s+/g, '')}`).innerHTML = settingTabs[tabName]();
+            }
+            alert(`${t('alert_preset_loaded_1')} "${builtInPresets[key].name}" ${t('alert_preset_loaded_2')}`);
+        }
+    }
+    
+    function deleteSettingsPreset(index) {
+        if (confirm(`${t('alert_confirm_delete_1')} "${settingsPresets[index].name}"${t('alert_confirm_delete_2')}`)) {
+            settingsPresets.splice(index, 1);
+            saveState(); 
+            const presetsTab = dom.settingsNavLinks.querySelector('[data-tab="presets"]');
+            if (presetsTab && presetsTab.classList.contains('active')) { dom.tabContentContainer.querySelector('#content-presets').innerHTML = renderPresetsTab(); }
+        }
+    }
+
+    function openCoverPresetModal() {
+        const modalContent = `<div class="preset-modal-content dark:bg-gray-800"><div class="flex justify-between items-center mb-4"><h2 class="text-2xl font-bold" data-lang-key="select_cover_preset">${t('select_cover_preset')}</h2><button id="close-preset-modal" class="text-2xl font-bold">&times;</button></div><div class="grid grid-cols-1 md:grid-cols-2 gap-4">${Object.entries(coverPagePresets).map(([key, preset]) => `<div class="border dark:border-gray-600 rounded-lg p-4 cursor-pointer hover:bg-blue-50 dark:hover:bg-gray-700 hover:border-blue-500 select-preset-btn" data-preset-key="${key}"><h3 class="text-xl font-semibold">${preset.name}</h3><div class="mt-2 text-sm text-gray-600 dark:text-gray-300 border-t dark:border-gray-600 pt-2">${Object.values(preset.content).map(item => `<div><strong>${item.label}</strong> ${item.value}</div>`).join('')}</div></div>`).join('')}</div></div>`;
+        dom.coverPresetModal.innerHTML = modalContent;
+        dom.coverPresetModal.classList.remove('hidden');
+        document.getElementById('close-preset-modal').addEventListener('click', () => dom.coverPresetModal.classList.add('hidden'));
+        dom.coverPresetModal.querySelectorAll('.select-preset-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                addCustomPages('cover', e.currentTarget.dataset.presetKey);
+                dom.coverPresetModal.classList.add('hidden');
+            });
+        });
+    }
+
+    function openModal(paper = null) {
+        dom.paperForm.reset();
+        dom.modalPaperExam.innerHTML = examCategories.map(exam => `<option value="${exam.id}">${exam.name}</option>`).join('');
+        if (paper) {
+            dom.modalTitle.textContent = t('edit_paper'); dom.paperId.value = paper.id;
+            dom.modalPaperTitle.value = paper.title; dom.modalPaperExam.value = paper.examId || currentExamId;
+            questionsInEditor = JSON.parse(JSON.stringify(paper.questions));
+        } else {
+            dom.modalTitle.textContent = t('create_new_paper'); dom.paperId.value = '';
+            dom.modalPaperExam.value = currentExamId; questionsInEditor = [];
+        }
+        renderQuestionEditor(questionsInEditor); switchModalTab('details'); dom.paperModal.classList.remove('hidden');
+    }
+
+    function closeModal() { dom.paperModal.classList.add('hidden'); questionsInEditor = []; }
+    function switchModalTab(tabName) { document.querySelectorAll('.modal-tab-content').forEach(el => el.classList.add('hidden')); document.getElementById(`modal-tab-${tabName}`).classList.remove('hidden'); document.querySelectorAll('.modal-tab-btn').forEach(el => el.classList.remove('active')); document.querySelector(`.modal-tab-btn[data-tab=${tabName}]`).classList.add('active'); }
+
+    function renderQuestionEditor(questions) {
+        dom.questionEditorContainer.innerHTML = questions.map((q, index) => createQuestionItemHtml(q, index)).join('');
+        addQuestionItemEventListeners();
+    }
+    
+    function createQuestionItemHtml(q, index) {
+        const isLocked = q.isLocked === true;
+        const lockIcon = isLocked ? '🔒' : '🔓';
+        const radioDisabled = isLocked ? 'disabled' : '';
+
+        const optionsHtml = q.options.map((opt, optIndex) => { 
+            const isCorrect = q.correct === String.fromCharCode(65 + optIndex);
+            return `<div class="flex items-center gap-2 ${isCorrect ? 'bg-green-100 dark:bg-green-900/50 rounded-md p-1' : ''}"><input type="radio" name="correct_q_${index}" class="correct-option-radio flex-shrink-0" data-q-index="${index}" data-opt-char="${String.fromCharCode(65 + optIndex)}" ${isCorrect ? 'checked' : ''} ${radioDisabled}><input type="text" class="form-input option-input" value="${opt}" data-q-index="${index}" data-opt-index="${optIndex}"></div>`; 
+        }).join('');
+        return `<div class="question-item border dark:border-gray-600 p-4 rounded-lg bg-white dark:bg-gray-800" draggable="true" data-index="${index}"><div class="flex justify-between items-start mb-2"><textarea class="form-input question-text-input" rows="2" data-q-index="${index}" placeholder="${t('question_placeholder')}">${q.text}</textarea><div class="flex flex-col items-center ml-4 space-y-2"><button type="button" class="text-red-500 font-bold text-2xl remove-question-btn" data-q-index="${index}">&times;</button><div class="flex items-center gap-2"><label class="flex items-center gap-1 text-sm cursor-pointer"><input type="checkbox" class="highlight-checkbox" data-q-index="${index}" ${q.highlight ? 'checked' : ''}> <span title="Highlight">🌟</span></label><button type="button" class="toggle-lock-btn text-xl" data-q-index="${index}" title="${t('lock_question')}">${lockIcon}</button></div></div></div><div class="pl-2 space-y-2 mt-2">${optionsHtml}</div></div>`;
+    }
+
+    function addQuestionItemEventListeners() { 
+        let dragSrcEl = null; 
+        dom.questionEditorContainer.querySelectorAll('.question-item').forEach(item => { 
+            item.addEventListener('dragstart', function(e) { dragSrcEl = this; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', this.dataset.index); this.classList.add('opacity-40'); }); 
+            item.addEventListener('dragover', function(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; return false; }); 
+            item.addEventListener('dragenter', function() { this.classList.add('border-blue-500', 'border-2'); }); 
+            item.addEventListener('dragleave', function() { this.classList.remove('border-blue-500', 'border-2'); }); 
+            item.addEventListener('drop', function(e) { e.stopPropagation(); if (dragSrcEl !== this) { const fromIndex = parseInt(e.dataTransfer.getData('text/plain'), 10); const toIndex = parseInt(this.dataset.index, 10); const movedItem = questionsInEditor.splice(fromIndex, 1)[0]; questionsInEditor.splice(toIndex, 0, movedItem); renderQuestionEditor(questionsInEditor); } return false; }); 
+            item.addEventListener('dragend', function() { this.classList.remove('opacity-40'); dom.questionEditorContainer.querySelectorAll('.question-item').forEach(it => it.classList.remove('border-blue-500', 'border-2')); }); 
+        }); 
+    }
+
+    function parsePaperContent(text) { 
+        const questions = []; 
+        const questionBlocks = text.trim().split(/\n\s*\n/); 
+        questionBlocks.forEach(block => { 
+            const lines = block.trim().split('\n').filter(line => line.trim() !== ''); 
+            if (lines.length < 2) return; 
+            let questionText = lines[0].trim(); 
+            const highlight = questionText.startsWith('*'); 
+            if (highlight) questionText = questionText.substring(1).trim(); 
+            const options = []; 
+            let correct = null; 
+            lines.slice(1).forEach(line => {
+                let optionText = line.trim();
+                const optionLetterMatch = optionText.match(/^([A-D])\)|^\(([A-D])\)/i);
+                if (optionLetterMatch) {
+                    optionText = optionText.substring(optionLetterMatch[0].length).trim();
+                }
+
+                if (optionText.endsWith('✔️') || optionText.endsWith('✔')) { 
+                    optionText = optionText.replace(/\s*[✔|✔️]\s*$/, '').trim(); 
+                    correct = String.fromCharCode(65 + options.length);
+                } 
+                options.push(optionText); 
+            }); 
+            if (questionText && options.length > 0) { 
+                questions.push({ text: questionText, options: options.slice(0, 4), correct, highlight, isLocked: false });
+            } 
+        }); 
+        if (questions.length === 0 && text.trim().length > 0) throw new Error(t('error_no_valid_questions')); 
+        return questions; 
+    }
+    
+    async function generatePdf(outputType = 'save') { 
+        const paper = papers.find(p => p.id === currentPaperId);
+        if (!paper) return;
+
+        const controlsContainer = document.getElementById('pdf-export-controls');
+        const progressContainer = controlsContainer.querySelector('#pdf-export-progress');
+        const progressBar = controlsContainer.querySelector('#pdf-progress-bar');
+const progressText = controlsContainer.querySelector('#pdf-progress-text');
+        const buttonsContainer = controlsContainer.querySelector('#pdf-buttons-container');
+        
+        buttonsContainer.querySelectorAll('button').forEach(btn => btn.disabled = true);
+        progressContainer.classList.remove('hidden');
+        progressText.textContent = t('generating_pdf');
+        progressBar.style.width = '0%';
+
+        try {
+            const pdf = new jsPDF({ orientation: appSettings.layout.orientation, unit: 'mm', format: appSettings.layout.pageSize });
+            const allQuestions = paper.questions.map((q, i) => ({ ...q, originalIndex: i + 1 }));
+            
+            let virtualPages = [];
+            const totalQuestionPages = Math.ceil(allQuestions.length / appSettings.layout.questionsPerPage);
+            for (let i = 0; i < totalQuestionPages; i++) {
+                virtualPages.push({ type: 'questions', content: allQuestions.slice(i * appSettings.layout.questionsPerPage, (i + 1) * appSettings.layout.questionsPerPage) });
+            }
+            
+            if (appSettings.customPages.length > 0) {
+                const sortedCustomPages = [...appSettings.customPages].sort((a, b) => a.pageNumber - b.pageNumber);
+                sortedCustomPages.forEach(p => { virtualPages.splice(p.pageNumber - 1, 0, p); });
+            }
+            
+            if (appSettings.answerKey.showAnswerKey && appSettings.answerKey.position === 'endOfDoc') {
+                virtualPages.push({ type: 'finalAnswerKey', content: allQuestions });
+            }
+            
+            const pageW = pdf.internal.pageSize.getWidth();
+            const marginX = 15;
+            const marginY = appSettings.layout.pdfTopMargin; // USE SETTING
+            const contentWidth = pageW - (marginX * 2);
+            let questionPageCounter = 0;
+
+            for (let i = 0; i < virtualPages.length; i++) {
+                const page = virtualPages[i];
+                const progress = ((i + 1) / virtualPages.length) * 100;
+                progressText.textContent = `${t('generating_page')} ${i + 1}/${virtualPages.length}...`;
+                progressBar.style.width = `${progress}%`;
+
+                let pageHtml = '';
+                if (page.type === 'cover') pageHtml = getCoverPageHtml(paper, page.content, pdf);
+                else if (page.type === 'toc') pageHtml = getTocPageHtml(page.content, pdf);
+                else if (page.type === 'questions') { questionPageCounter++; pageHtml = getQuestionPageHtml(page.content, paper, questionPageCounter, totalQuestionPages, pdf); } 
+                else if (page.type === 'finalAnswerKey') pageHtml = getFinalAnswerKeyHtml(page.content, paper, pdf);
+
+                dom.renderContainer.style.width = `${pageW}mm`;
+                dom.renderContainer.innerHTML = pageHtml;
+
+                if (i > 0) pdf.addPage(appSettings.layout.pageSize, appSettings.layout.orientation);
+                const canvas = await html2canvas(dom.renderContainer, { scale: 3, useCORS: true, logging: false });
+                const imgData = canvas.toDataURL('image/png');
+                const imgProps = pdf.getImageProperties(imgData);
+                const pdfHeight = (imgProps.height * contentWidth) / imgProps.width;
+                pdf.addImage(imgData, 'PNG', marginX, marginY, contentWidth, pdfHeight);
+            }
+            
+            if (outputType === 'save') pdf.save(`${paper.title}.pdf`);
+            else if (outputType === 'open') window.open(URL.createObjectURL(pdf.output('blob')), '_blank');
+
+        } catch (error) {
+            console.error("PDF Generation Failed:", error);
+            alert('PDF બનાવવામાં નિષ્ફળતા મળી. કૃપા કરીને ફરી પ્રયાસ કરો.');
+        } finally {
+            buttonsContainer.querySelectorAll('button').forEach(btn => btn.disabled = false);
+            setTimeout(() => { progressContainer.classList.add('hidden'); }, 2000);
+        }
+    }
+
+    function getCoverPageHtml(paper, content, pdfInstance) { 
+        const dynamicContentHeight = pdfInstance.internal.pageSize.getHeight() - (appSettings.layout.pdfTopMargin * 2); 
+        const coverItems = Object.entries(content).filter(([, item]) => item.visible).map(([key, item]) => { 
+            let value = item.value; 
+            if (key === 'title') value = paper.title; 
+            else if (key === 'date' && item.value) { try { const [year, month, day] = item.value.split('-'); value = `${day}-${month}-${year}`; } catch(e) { value = item.value; } }
+            return `<div style="position: absolute; top: ${item.y}%; left: ${item.x}%; transform: translate(-50%, -50%); width: 90%; text-align: center;"><p style="font-size: ${item.fontSize || 16}pt; font-weight: ${item.fontSize > 20 ? 700 : 500}; margin: 0;">${item.label} ${value}</p></div>`; 
+        }).join(''); 
+        return `<div style="font-family: 'Hind Vadodara', sans-serif; text-align: center; position: relative; height: ${dynamicContentHeight}mm; border: 2px solid black; padding: 20px; box-sizing: border-box;">${coverItems}</div>`; 
+    }
+
+    function getTocPageHtml(content, pdfInstance) { 
+        const dynamicContentHeight = pdfInstance.internal.pageSize.getHeight() - (appSettings.layout.pdfTopMargin * 2); 
+        const rows = content.content.split('\n').map(row => { 
+            const [sr, topic, page] = row.split(',').map(s => s.trim()); 
+            return `<tr><td style="border: 1px solid #ccc; padding: 8px; text-align: center;">${sr || ''}</td><td style="border: 1px solid #ccc; padding: 8px;">${topic || ''}</td><td style="border: 1px solid #ccc; padding: 8px; text-align: center;">${page || ''}</td></tr>`; 
+        }).join(''); 
+        return `<div style="height: ${dynamicContentHeight}mm; padding: 10px; box-sizing: border-box; font-family: 'Hind Vadodara', sans-serif;"><h2 style="text-align:center; font-size: 24pt; font-weight: bold; margin-bottom: 20px;">${t('toc_title')}</h2><table style="width: 100%; border-collapse: collapse;"><thead><tr><th style="border: 1px solid #333; padding: 10px; background: #eee;">${t('toc_sr')}</th><th style="border: 1px solid #333; padding: 10px; background: #eee;">${t('toc_topic')}</th><th style="border: 1px solid #333; padding: 10px; background: #eee;">${t('toc_page_num')}</th></tr></thead><tbody>${rows}</tbody></table></div>`; 
+    }
+
+    function getQuestionPageHtml(questions, paper, currentPage, totalPages, pdfInstance) {
+        const { layout, answerKey } = appSettings;
+        let finalMainFontSize = layout.mainFontSize;
+        if (layout.autoFit) {
+            if (layout.questionsPerPage > 35) finalMainFontSize = Math.max(layout.minFontSize, finalMainFontSize - 2);
+            if (layout.questionsPerPage > 45) finalMainFontSize = Math.max(layout.minFontSize, finalMainFontSize - 1);
+        }
+        const isPortrait = pdfInstance.internal.pageSize.getWidth() < pdfInstance.internal.pageSize.getHeight();
+        const columnCount = (isPortrait && layout.questionsPerPage > 25) || layout.forceTwoColumns ? 2 : 1;
+
+        let columnsHtml = '';
+        if (columnCount > 1) {
+            const splitIndex = Math.ceil(questions.length / 2);
+            const leftHtml = questions.slice(0, splitIndex).map(q => renderQuestionForPdf(q)).join('');
+            const rightHtml = questions.slice(splitIndex).map(q => renderQuestionForPdf(q)).join('');
+            const dividerStyle = layout.showDivider ? `border-right: 1px solid #999; padding-right: 8px;` : `padding-right: 8px;`;
+const verticalLineStyle = layout.showVerticalLine ? `border-left: 1px dashed #999; padding-left: 8px;` : `padding-left: 8px;`;
+            columnsHtml = `<table style="width: 100%; table-layout: fixed; border-spacing: 0;"><colgroup><col style="width: 50%;"><col style="width: 50%;"></colgroup><tbody><tr><td style="vertical-align: top; overflow-wrap: break-word; ${dividerStyle}">${leftHtml}</td><td style="vertical-align: top; overflow-wrap: break-word; ${verticalLineStyle}">${rightHtml}</td></tr></tbody></table>`;
+        } else {
+            columnsHtml = `<div>${questions.map(q => renderQuestionForPdf(q)).join('')}</div>`;
+        }
+
+        const keyString = questions.map(q => `<span style="display:inline-block; padding: 0 5px;">${q.originalIndex}-${q.correct || 'N/A'}</span>`).join('');
+        const answerKeyHtml = (answerKey.showAnswerKey && answerKey.position === 'eachPage')
+            ? `<div style="width: 100%; margin-top: ${answerKey.verticalPosition}px; ${answerKey.showTopBorder ? 'border-top: 1px solid #666; padding-top: 10px;' : ''}">${answerKey.showTitle ? `<h4 style="font-size: 1.1em; font-weight: 600; text-align: center; margin-bottom: 8px;">${t('answer_key')} (Page ${currentPage})</h4>` : ''}<div style="font-family: monospace; letter-spacing: 0.05em; text-align: center; font-size: ${answerKey.fontSize}pt; display: block;">${keyString}</div></div>`
+            : '';
+        const pageNumHtml = layout.showPageNumber ? `<span style="font-size: 0.9em;">Page ${currentPage} of ${totalPages}</span>` : '';
+
+        return `<div style="font-family: 'Hind Vadodara', sans-serif; font-size: ${finalMainFontSize}pt;"><div style="margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #333;"><span style="font-size: 1.1em; font-weight: 600;">${paper.title}</span><span style="float: right;">${pageNumHtml}</span></div>${columnsHtml}${answerKeyHtml}</div>`;
+    }
+
+    function renderQuestionForPdf(q) {
+        const { layout, highlight, answerKey } = appSettings;
+        const hexToRgb = hex => { const r = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex); return r ? `${parseInt(r[1], 16)}, ${parseInt(r[2], 16)}, ${parseInt(r[3], 16)}` : null; };
+        const commonTextStyle = `line-height: ${layout.lineHeight}; letter-spacing: ${layout.letterSpacing}px;`;
+        const questionTextStyle = `color: ${layout.useQuestionColor ? layout.questionColor : 'inherit'}; font-weight: ${layout.questionFontWeight}; ${commonTextStyle}`;
+        const highlightStyle = q.highlight ? `background-color: rgba(${hexToRgb(highlight.color)}, ${highlight.opacity}); padding: 5px; border-radius: ${highlight.borderRadius}px; margin: -5px;` : '';
+        const questionNumber = layout.showQuestionNumbers ? `<span style="font-weight: 700; margin-right: 5px;">${q.originalIndex}.</span>` : '';
+        const questionHtml = `<div style="${highlight.onlyQuestion && q.highlight ? highlightStyle : ''}"><p style="margin:0; padding:0; ${questionTextStyle}">${questionNumber}${q.text}</p></div>`;
+        
+        let optionsHtml = '';
+        if (layout.showOptions) {
+            if (layout.showOnlyCorrectAnswer) {
+                const correctIndex = q.correct ? q.correct.charCodeAt(0) - 65 : -1;
+                let correctOptText = (correctIndex !== -1 && q.options[correctIndex]) ? q.options[correctIndex] : 'No correct answer';
+                
+                // --- NEW FIX: Clean the text and conditionally add the tick mark based on settings ---
+                correctOptText = correctOptText.replace(/\s*[✔|✔️]\s*$/, '').trim();
+                if (appSettings.answerKey.showCorrectAnsInPdf) {
+                    correctOptText += ' ✔';
+                }
+
+                const boxStyle = layout.boxCorrectAnswer ? `padding: 2px 4px; border: 1px solid #ccc; background: #f9f9f9; border-radius: 4px;` : `padding: 2px 0;`;
+                optionsHtml = `<div style="margin: ${layout.questionOptionSpacing}px 0 0 20px; ${boxStyle}"><strong style="font-weight:${layout.correctAnswerLabelFontWeight};">જવાબ:</strong> <span style="font-weight:${layout.correctAnswerFontWeight};">${correctOptText}</span></div>`;
+            } else {
+                const optionsList = q.options.map((opt, i) => {
+                    const letter = String.fromCharCode(65 + i);
+                    const isCorrect = q.correct === letter;
+                    const correctStyle = answerKey.showCorrectAns && isCorrect ? `color: ${answerKey.correctAnsColor}; font-weight: ${answerKey.correctAnsFontWeight};` : '';
+                    const labelHtml = layout.showOptionLabels ? `<td style="width: 25px; vertical-align: top; ${commonTextStyle} ${correctStyle}">${letter})</td>` : `<td style="width: 5px; vertical-align: top;"></td>`;
+                    return `<tr style="${commonTextStyle} ${correctStyle}">${labelHtml}<td style="vertical-align: top;">${opt.replace(/\s*[✔|✔️]\s*$/, '').trim()}</td></tr>`;
+                }).join('');
+                optionsHtml = `<table style="list-style: none; margin: ${layout.questionOptionSpacing}px 0 0 0; padding-left: 20px; border-collapse: collapse;"><tbody>${optionsList}</tbody></table>`;
+            }
+        }
+        return `<div style="margin-bottom: ${layout.questionSpacing}px; break-inside: avoid; page-break-inside: avoid; ${!highlight.onlyQuestion && q.highlight ? highlightStyle : ''}">${questionHtml}${optionsHtml}</div>`;
+    }
+
+    function getFinalAnswerKeyHtml(allQuestions, paper, pdfInstance) { 
+        const { answerKey } = appSettings; 
+        const pageHeight = pdfInstance.internal.pageSize.getHeight() - (appSettings.layout.pdfTopMargin * 2); 
+        const keyString = allQuestions.map(q => `<span style="display:inline-block; padding: 2px 8px; border: 1px solid #ddd; margin: 2px; border-radius: 4px;">${q.originalIndex}-${q.correct || 'N/A'}</span>`).join(''); 
+        const mainContentStyle = answerKey.forceBottom ? `display: flex; flex-direction: column; justify-content: flex-end; min-height: ${pageHeight}mm;` : ''; 
+        return `<div style="font-family: 'Hind Vadodara', sans-serif; ${mainContentStyle}"><div class="answer-key-container" style="${answerKey.showTopBorder ? 'border-top: 1px solid #666; padding-top: 10px;' : ''} margin-top: ${answerKey.verticalPosition}px;"><h3 style="font-size: 1.5em; font-weight: 700; text-align: center; margin-bottom: 20px;">${t('answer_key')} - ${paper.title}</h3><div style="font-family: monospace; letter-spacing: 0.05em; text-align: left; font-size: ${answerKey.fontSize}pt; display: flex; flex-wrap: wrap; justify-content: center; column-gap: ${answerKey.separatorSpacing}px; row-gap: 8px;">${keyString}</div></div></div>`; 
+    }
+
+    function addSettingsEventListeners() {
+        dom.settingsNavLinks.addEventListener('click', handleSettingsLinkClick);
+        dom.tabContentContainer.addEventListener('input', (e) => {
+            const target = e.target;
+            const id = target.id;
+            if (target.type === 'range' || target.type === 'number') {
+                const parts = id.split('-'); const type = parts.pop(); const baseId = parts.join('-');
+                const rangeInput = document.getElementById(`${baseId}-range`); const numberInput = document.getElementById(`${baseId}-number`);
+                if (rangeInput && numberInput) { const value = target.value; if (type === 'range') numberInput.value = value; else rangeInput.value = value; updateSettingFromInput(baseId, parseFloat(value)); }
+            } else if (target.type === 'checkbox') { updateSettingFromInput(id, target.checked); } 
+            else if (target.tagName === 'SELECT') { updateSettingFromInput(id, target.value); } 
+            else if (target.classList.contains('color-text-input')) {
+                const root = target.closest('.color-input-root'); const colorInput = root.querySelector('input[type="color"]'); const preview = root.querySelector('.color-preview');
+                if (/^#([0-9A-F]{3}){1,2}$/i.test(target.value)) { const color = target.value.toUpperCase(); colorInput.value = color; preview.style.backgroundColor = color; updateSettingFromColorInput(root.dataset.id, color); }
+            } else if (target.type === 'color') {
+                const root = target.closest('.color-input-root'); const textInput = root.querySelector('.color-text-input'); const preview = root.querySelector('.color-preview');
+                const color = e.target.value.toUpperCase(); textInput.value = color; preview.style.backgroundColor = color; updateSettingFromColorInput(root.dataset.id, color);
+            }
+        });
+        dom.tabContentContainer.addEventListener('change', e => {
+            if (e.target.classList.contains('custom-page-input')) {
+                const { index, field, prop } = e.target.dataset; const page = appSettings.customPages[index]; if (!page) return;
+                let value = e.target.type === 'checkbox' ? e.target.checked : (e.target.type === 'number' ? (parseInt(e.target.value, 10) || 1) : e.target.value);
+                if (prop) { if (page.content && page.content[field]) page.content[field][prop] = value; } 
+                else { if (field === 'content' && page.type === 'toc') page.content.content = value; else page[field] = value; } 
+                saveState();
+                renderCustomPagesList();
+            }
+        });
+        dom.tabContentContainer.addEventListener('click', e => { 
+            const target = e.target;
+            if (target.closest('.accordion-header')) { target.closest('.accordion-header').classList.toggle('open'); }
+            if (target.id === 'add-cover-page-btn') { openCoverPresetModal(); } 
+            if (target.id === 'add-toc-page-btn') { addCustomPages('toc'); } 
+            if (target.classList.contains('remove-page-btn')) { appSettings.customPages.splice(target.dataset.index, 1); saveState(); renderCustomPagesList(); }
+            if (target.classList.contains('load-user-preset-btn')) { loadSettingsPreset(target.dataset.index); }
+            if (target.classList.contains('load-builtin-preset-btn')) { loadBuiltInPreset(target.dataset.key); }
+            if (target.classList.contains('delete-preset-btn')) { deleteSettingsPreset(target.dataset.index); }
+            if (target.classList.contains('save-color-btn')) {
+                const root = target.closest('.color-input-root'); const color = root.querySelector('.color-text-input').value.toUpperCase();
+                if (color && !appSettings.ui.savedColors.includes(color)) { appSettings.ui.savedColors.push(color); saveState(); const activeTab = dom.settingsNavLinks.querySelector('.sidebar-link.active').dataset.tab; document.getElementById(`content-${activeTab.replace(/\s+/g, '')}`).innerHTML = settingTabs[activeTab](); }
+            }
+            if (target.classList.contains('color-swatch')) {
+                const { color, targetId } = target.dataset; const root = document.querySelector(`.color-input-root[data-id="${targetId}"]`);
+                root.querySelector('input[type="color"]').value = color; root.querySelector('.color-text-input').value = color.toUpperCase(); root.querySelector('.color-preview').style.backgroundColor = color;
+                updateSettingFromColorInput(targetId, color);
+            }
+        });
+    }
+
+    function addExamTabActionListeners(){
+        dom.examTabsContainer.addEventListener('click', e => {
+            const menuBtn = e.target.closest('.exam-action-menu-btn');
+            if (menuBtn) {
+                e.stopPropagation(); 
+                const dropdown = menuBtn.nextElementSibling;
+                document.querySelectorAll('.exam-action-dropdown').forEach(d => { if (d !== dropdown) d.classList.add('hidden'); });
+                dropdown.classList.toggle('hidden');
+                return;
+            }
+
+            const displayTab = e.target.closest('.exam-tab-display');
+            if (displayTab) {
+                const tab = displayTab.closest('.exam-tab');
+                currentExamId = tab.dataset.examId; const exam = examCategories.find(ex => ex.id === currentExamId);
+                dom.papersViewTitle.textContent = exam.name; renderPaperList(); showView('papers-view');
+            }
+
+            if (e.target.closest('.exam-edit-btn')) {
+                e.preventDefault(); const tab = e.target.closest('.exam-tab');
+                tab.querySelector('.exam-tab-display').classList.add('hidden'); tab.querySelector('.exam-tab-edit').classList.remove('hidden');
+                tab.querySelector('.exam-action-dropdown').classList.add('hidden');
+            }
+            if (e.target.closest('.exam-delete-btn')) {
+                e.preventDefault(); const tab = e.target.closest('.exam-tab'); const examId = tab.dataset.examId;
+                if (confirm(t('confirm_delete_category'))) { papers = papers.filter(p => p.examId !== examId); examCategories = examCategories.filter(ex => ex.id !== examId); saveState(); renderHomePage(); }
+            }
+            if (e.target.closest('.exam-name-cancel-btn')) {
+                const tab = e.target.closest('.exam-tab'); tab.querySelector('.exam-tab-display').classList.remove('hidden');
+                tab.querySelector('.exam-tab-edit').classList.add('hidden');
+            }
+            if (e.target.closest('.exam-name-save-btn')) {
+                const tab = e.target.closest('.exam-tab'); const examId = tab.dataset.examId;
+                const input = tab.querySelector('.exam-name-edit-input'); const newName = input.value.trim();
+                if (newName) { const exam = examCategories.find(ex => ex.id === examId); exam.name = newName; saveState(); renderHomePage(); }
+            }
+        });
+    }
+
+    function setupEventListeners() {
+        document.addEventListener('click', (e) => { if (!e.target.closest('.exam-action-menu-btn')) { document.querySelectorAll('.exam-action-dropdown').forEach(d => d.classList.add('hidden')); } });
+        dom.openSettingsSidebarBtn.addEventListener('click', () => toggleSidebar(true));
+        dom.openSettingsFromPapersBtn.addEventListener('click', () => toggleSidebar(true));
+        dom.closeSettingsSidebarBtn.addEventListener('click', () => toggleSidebar(false));
+        dom.sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
+        dom.closeSettingsContentBtn.addEventListener('click', () => { dom.settingsView.classList.add('hidden'); });
+        dom.backToHomeFromPapers.addEventListener('click', () => showView('home-view'));
+        dom.backToHomeFromSearch.addEventListener('click', () => showView('home-view'));
+        dom.addExamBtn.addEventListener('click', () => { const name = dom.newExamName.value.trim(); if (name && !examCategories.some(e => e.name === name)) { examCategories.push({ id: `exam_${Date.now()}`, name }); dom.newExamName.value = ''; saveState(); renderHomePage(); } else if (name) { alert(t('alert_category_exists')); } });
+        dom.deleteExamFromListBtn.addEventListener('click', () => { if (confirm(t('confirm_delete_category'))) { papers = papers.filter(p => p.examId !== currentExamId); examCategories = examCategories.filter(e => e.id !== currentExamId); saveState(); showView('home-view'); renderHomePage(); } });
+        dom.globalQuestionSearchBtn.addEventListener('click', () => { const query = dom.globalQuestionSearchInput.value.trim().toLowerCase(); if(!query) return; const results = []; papers.forEach(paper => { paper.questions.forEach(q => { if(q.text.toLowerCase().includes(query)){ results.push({paper, question: q}); } }); }); dom.searchResultsList.innerHTML = results.length > 0 ? results.map(r => `<div class="p-4 border rounded-lg bg-white dark:bg-gray-800"><p class="text-sm text-gray-500">${r.paper.title}</p><p class="font-semibold my-2">"${r.question.text.replace(new RegExp(query, 'gi'), (match) => `<mark>${match}</mark>`)}"</p><button class="text-blue-600 dark:text-blue-400 text-sm hover:underline view-paper-from-search-btn" data-paper-id="${r.paper.id}">${t('view_paper')}</button></div>`).join('') : `<p>${t('no_results')}</p>`; document.querySelectorAll('.view-paper-from-search-btn').forEach(btn => btn.addEventListener('click', (e) => displayPaper(e.target.dataset.paperId))); showView('search-results-view'); });
+        dom.newPaperBtn.addEventListener('click', () => openModal());
+        dom.searchInput.addEventListener('input', renderPaperList);
+        dom.savePaperBtn.addEventListener('click', () => { 
+            const id = dom.paperId.value; const title = dom.modalPaperTitle.value.trim(); const examId = dom.modalPaperExam.value; 
+            if (!title) return alert(t('alert_enter_title')); 
+            questionsInEditor.forEach((q, index) => {
+                const item = dom.questionEditorContainer.querySelector(`.question-item[data-index="${index}"]`);
+                if (item) {
+                    q.text = item.querySelector('.question-text-input').value.trim();
+                    q.highlight = item.querySelector('.highlight-checkbox').checked;
+                    q.options = Array.from(item.querySelectorAll('.option-input')).map(optInput => {
+                        return optInput.value.replace(/\s*[✔|✔️]\s*$/, '').trim();
+                    });
+                    const correctRadio = item.querySelector('.correct-option-radio:checked');
+                    q.correct = correctRadio ? correctRadio.dataset.optChar : null;
+                }
+            });
+            const newId = `paper_${Date.now()}`; 
+            if (id) { const paperIndex = papers.findIndex(p => p.id === id); papers[paperIndex] = { ...papers[paperIndex], title, examId, questions: questionsInEditor }; currentPaperId = id; } 
+            else { papers.push({ id: newId, title, examId, questions: questionsInEditor }); currentPaperId = newId; } 
+            saveState(); closeModal(); 
+            if (appSettings.ui.showExamTabs) renderPaperList(); 
+            renderHomePage(); displayPaper(currentPaperId); 
+        });
+        dom.cancelBtn.addEventListener('click', closeModal);
+        dom.modalTabs.addEventListener('click', (e) => { if (e.target.classList.contains('modal-tab-btn')) { switchModalTab(e.target.dataset.tab); } });
+        dom.addQuestionBtn.addEventListener('click', () => { questionsInEditor.push({ text: '', options: ['', '', '', ''], correct: null, highlight: false, isLocked: false }); renderQuestionEditor(questionsInEditor); });
+        
+        dom.questionEditorContainer.addEventListener('click', (e) => {
+            if (e.target.classList.contains('correct-option-radio')) {
+                e.target.checked = true;
+                const qIndex = e.target.dataset.qIndex; const optChar = e.target.dataset.optChar; questionsInEditor[qIndex].correct = optChar;
+                const itemContainer = e.target.closest('.question-item');
+                itemContainer.querySelectorAll('.flex.items-center.gap-2').forEach(div => div.classList.remove('bg-green-100', 'dark:bg-green-900/50', 'rounded-md', 'p-1'));
+                e.target.parentElement.classList.add('bg-green-100', 'dark:bg-green-900/50', 'rounded-md', 'p-1');
+            }
+
+            if (e.target.classList.contains('remove-question-btn')) { 
+                const index = e.target.dataset.qIndex; 
+                questionsInEditor.splice(index, 1); 
+                renderQuestionEditor(questionsInEditor); 
+            }
+            
+            const lockButton = e.target.closest('.toggle-lock-btn');
+            if (lockButton) {
+                const qIndex = lockButton.dataset.qIndex;
+                const question = questionsInEditor[qIndex];
+                question.isLocked = !question.isLocked;
+
+                lockButton.innerHTML = question.isLocked ? '🔒' : '🔓';
+                const itemContainer = lockButton.closest('.question-item');
+                itemContainer.querySelectorAll('.correct-option-radio').forEach(radio => radio.disabled = question.isLocked);
+            }
+        });
+
+        dom.importQuestionsBtn.addEventListener('click', () => { const text = document.getElementById('modal-paper-content-importer').value; try { const importedQuestions = parsePaperContent(text); if (importedQuestions.length > 0) { questionsInEditor = importedQuestions; renderQuestionEditor(questionsInEditor); switchModalTab('questions'); document.getElementById('modal-paper-content-importer').value = ''; } } catch (error) { alert(`Error: ${error.message}`); } });
+        dom.savePresetBtn.addEventListener('click', saveSettingsPreset);
+        dom.languageSwitcher.addEventListener('change', (e) => { appSettings.ui.language = e.target.value; saveState(); updateUIText(); renderSettings(); });
+        document.addEventListener('change', e => { if(e.target.id === 'theme-switcher') { setTheme(e.target.value); } });
+    }
+
+    function initialize() {
+        loadState();
+        renderHomePage();
+        setupEventListeners();
+        addSettingsEventListeners(); 
+        addExamTabActionListeners();
+        showView('home-view');
+    }
+
+    initialize();
+});
+    </script>
+</body>
+</html>
